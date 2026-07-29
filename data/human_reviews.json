@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-07-21",
+  "updated_at": "2026-07-23",
   "records": {
     "J23321091": {
       "journal_id": "J23321091",
@@ -49,6 +49,17 @@
           "visibility": "Pública"
         }
       ]
+    },
+    "J20133294": {
+      "journal_id": "J20133294",
+      "issn": "2013-3294",
+      "status": "No requiere por ahora",
+      "result": "",
+      "review_date": "",
+      "public_summary": "",
+      "next_review": "",
+      "methodology_version": "1.0",
+      "evidence": []
     }
   }
 }

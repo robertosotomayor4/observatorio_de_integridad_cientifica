@@ -80,6 +80,11 @@ def enrich_one(item: tuple[str, str, dict[str, Any]], api_key: str) -> tuple[str
     }
 
 
+
+
+def available_chunks(directory: Path) -> list[str]:
+    return sorted(path.stem for path in directory.glob("[0-9a-f][0-9a-f].json"))
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--core-dir", default="data/openalex_full/core")
@@ -130,6 +135,10 @@ def main() -> None:
         complete = len(queue) == 0
         if manifest.get("enrichment_complete") != complete:
             manifest["enrichment_complete"] = complete
+            changed = True
+        chunks = available_chunks(enriched_dir)
+        if manifest.get("enriched_chunks") != chunks:
+            manifest["enriched_chunks"] = chunks
             changed = True
         if changed:
             manifest["last_enrichment_run"] = utc_now()
@@ -182,6 +191,7 @@ def main() -> None:
     manifest["enrichment_remaining"] = remaining_total
     manifest["enrichment_complete"] = remaining_total == 0
     manifest["enrichment_batch_size"] = len(selected)
+    manifest["enriched_chunks"] = available_chunks(enriched_dir)
     manifest["enrichment_strategy"] = "Temas, países e instituciones por lotes diarios, respetando el presupuesto de OpenAlex."
     write_json(args.manifest, manifest, gzip_copy=True)
     print(f"Cobertura enriquecida acumulada: {completed_total:,}/{len(core_records):,}")

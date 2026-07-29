@@ -230,7 +230,7 @@ def main() -> None:
         }, gzip_copy=True)
 
     manifest = {
-        "version": "1.0",
+        "version": "1.1",
         "generated_at": generated_at,
         "scope": "full_catalog",
         "catalog_journals": len(journals),
@@ -240,6 +240,7 @@ def main() -> None:
         "core_complete": True,
         "enrichment_complete": False,
         "core_chunks": sorted(shards),
+        "enriched_chunks": [],
         "interpretation": "Cobertura básica de OpenAlex para todo el catálogo; los datos enriquecidos se completan progresivamente.",
     }
     write_json(args.manifest, manifest, gzip_copy=True)

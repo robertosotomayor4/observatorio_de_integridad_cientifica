@@ -1175,10 +1175,14 @@ footer { background: #102d46; }
 }
 .automated-finding dl > div {
   display: grid;
-  grid-template-columns: 82px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: start;
 }
-.automated-finding dt { font-weight: 850; }
+.automated-finding dt {
+  font-weight: 850;
+  white-space: nowrap;
+}
 .automated-finding dd { margin: 0; overflow-wrap: anywhere; }
 .finding-link {
   display: inline-flex;

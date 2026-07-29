@@ -3,3 +3,10 @@ __pycache__/
 *.pyo
 .env
 .venv/
+# Respaldos y aplicadores temporales de parches locales
+respaldo_antes_parche_acta_*/
+respaldo_estado_danado_*/
+APLICAR_PARCHE_ACTA_*.bat
+aplicar_parche_acta_*.py
+REVERTIR_PARCHE_ACTA_*.bat
+REVERTIR_PARCHE_ACTA_*.py

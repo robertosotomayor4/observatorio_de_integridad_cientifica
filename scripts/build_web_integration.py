@@ -120,7 +120,11 @@ def compact_crossref(record: dict[str, Any]) -> dict[str, Any]:
             "notice_url": event.get("notice_url") or "",
             "notice_date": event.get("notice_date") or "",
             "work_doi": event.get("work_doi") or "",
+            "work_title": event.get("work_title") or "",
+            "reason_summary": event.get("reason_summary") or "",
             "metadata_source": event.get("metadata_source") or "",
+            "record_id": event.get("record_id"),
+            "evidence_roles": event.get("evidence_roles") or [],
             "review_status": event.get("review_status") or "pending_human_review",
         })
     return {
@@ -171,7 +175,7 @@ def main() -> None:
             records.setdefault(jid, {})["web"] = compact_web(item)
 
     payload = {
-        "version": "1.0",
+        "version": "1.1",
         "generated_at": oa.get("generated_at") or cr.get("generated_at") or web.get("generated_at"),
         "scope": "pilot",
         "journal_count": len(records),

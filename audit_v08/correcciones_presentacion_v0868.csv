@@ -1,0 +1,6 @@
+version,componente,situacion,regla_general,alcance
+0.8.6.8,Resumen superior,Alerta cuantitativa y eventos automatizados simultáneos,"Separar los resultados con punto y coma en el encabezado",Todas las revistas con alerta cuantitativa y al menos un evento editorial prioritario
+0.8.6.8,Cronología y revisión automatizada,Fuente con metadata_source=publisher,"Mostrar Editorial / Crossref en lugar de Editor / Crossref",Todos los eventos equivalentes recuperados mediante Crossref
+0.8.6.8,OpenAlex,Dimensiones descriptivas recuperadas,"Mostrar el número de dimensiones disponibles sin expresar una completitud total",Todas las revistas con temas, países o instituciones en OpenAlex
+0.8.6.8,Evaluación automatizada,Advertencia de interpretación,"Indicar que los eventos no permiten por sí solos concluir sobre la integridad global de la revista",Todas las fichas con hallazgos automatizados
+0.8.6.8,Tarjetas de evidencias,Etiquetas extensas,"Ampliar la columna de etiquetas en escritorio y mantener apilamiento en pantallas pequeñas",Todas las tarjetas de hallazgos automatizados

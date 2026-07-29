@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import argparse
 import collections
+import csv
+import re
+import unicodedata
 import urllib.error
+from pathlib import Path
 from typing import Any
 
 from common import http_json, normalize_issn, read_pilot_csv, utc_now, write_json
@@ -16,6 +20,83 @@ RECOGNIZED_EVENTS = {
     "correction", "erratum", "corrigendum", "addendum",
 }
 HIGH_SIGNAL_EVENTS = {"retraction", "expression_of_concern", "withdrawal", "removal"}
+
+
+def plain_text(value: Any) -> str:
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    return "".join(char for char in text if not unicodedata.combining(char)).lower().strip()
+
+
+def normalize_event_type(raw_type: Any, notice_title: Any = "", label: Any = "") -> str:
+    """Corrige tipos editoriales mal declarados usando el texto del aviso.
+
+    Algunos editores registran una expresión de preocupación como ``addendum``.
+    La normalización se aplica en la fuente para que todas las capas posteriores
+    (resumen, cronología y tarjetas) reciban el mismo tipo de evento.
+    """
+    raw = plain_text(raw_type).replace("-", "_").replace(" ", "_")
+    evidence = " ".join(filter(None, (plain_text(notice_title), plain_text(label))))
+    if re.search(r"\b(?:expression|expresion)\s+of\s+concern\b", evidence) or re.search(r"\bexpresion\s+de\s+preocupacion\b", evidence):
+        return "expression_of_concern"
+    if re.search(r"\b(?:retraction|retractacion)\b", evidence):
+        return "retraction"
+    if re.search(r"\b(?:withdrawal|withdrawn|retiro)\b", evidence):
+        return "withdrawal"
+    if re.search(r"\b(?:removal|removed|remocion)\b", evidence):
+        return "removal"
+    return raw
+
+
+def read_reason_overrides(path: str) -> dict[tuple[str, str], str]:
+    """Lee motivos editoriales verificados sin incorporarlos al código.
+
+    La clave prioriza el DOI del aviso y conserva el DOI del artículo como
+    alternativa. Esto permite ampliar el archivo CSV para otras revistas sin
+    modificar la lógica general del recolector.
+    """
+    target = Path(path)
+    if not target.exists():
+        return {}
+    overrides: dict[tuple[str, str], str] = {}
+    with target.open("r", encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            notice_doi = str(row.get("notice_doi") or "").lower().strip()
+            work_doi = str(row.get("work_doi") or "").lower().strip()
+            reason = str(row.get("reason_summary") or "").strip()
+            if reason:
+                overrides[(notice_doi, work_doi)] = reason
+    return overrides
+
+
+def apply_reason_overrides(payload: dict[str, Any], overrides: dict[tuple[str, str], str]) -> int:
+    """Aplica motivos solo cuando existe una coincidencia DOI verificable."""
+    applied = 0
+    if not overrides:
+        return applied
+    for record in payload.get("records") or []:
+        for event in record.get("events") or []:
+            notice_doi = str(event.get("notice_doi") or "").lower().strip()
+            work_doi = str(event.get("work_doi") or "").lower().strip()
+            reason = overrides.get((notice_doi, work_doi))
+            if reason and not str(event.get("reason_summary") or "").strip():
+                event["reason_summary"] = reason
+                applied += 1
+    payload["reason_overrides_applied"] = applied
+    return applied
+
+
+def event_identity(event: dict[str, Any]) -> tuple[str, str]:
+    """Clave estable: tipo + DOI de la obra, con alternativas auditables."""
+    event_type = str(event.get("event_type") or "other")
+    work_doi = str(event.get("work_doi") or "").lower().strip()
+    notice_doi = str(event.get("notice_doi") or "").lower().strip()
+    fallback = "|".join((
+        plain_text(event.get("notice_title")),
+        str(event.get("notice_date") or ""),
+        str(event.get("notice_url") or ""),
+    ))
+    preferred_doi = work_doi if event_type in HIGH_SIGNAL_EVENTS else notice_doi
+    return event_type, preferred_doi or work_doi or notice_doi or fallback
 
 
 def crossref_items(issn: str, relation_filter: str, max_items: int = 500) -> list[dict]:
@@ -82,7 +163,7 @@ def normalized_events(item: dict) -> list[dict]:
 
     # Un aviso de actualización apunta a la obra afectada mediante update-to.
     for update in item.get("update_to") or []:
-        event_type = str(update.get("type") or "").lower()
+        event_type = normalize_event_type(update.get("type"), item_title, update.get("label"))
         if event_type not in RECOGNIZED_EVENTS:
             continue
         events.append({
@@ -96,6 +177,8 @@ def normalized_events(item: dict) -> list[dict]:
             "metadata_source": update.get("source") or "crossref",
             "record_id": update.get("record-id"),
             "evidence_roles": [role] if role else [],
+            "work_title": "",
+            "reason_summary": "",
             "review_status": "pending_human_review",
         })
 
@@ -103,7 +186,7 @@ def normalized_events(item: dict) -> list[dict]:
     # mantener siempre work_doi = obra afectada y notice_doi = aviso.
     relation = item.get("relation") or {}
     for relation_type, relations in relation.items():
-        event_type = str(relation_type or "").lower()
+        event_type = normalize_event_type(relation_type, item_title)
         if event_type not in RECOGNIZED_EVENTS:
             continue
         if not isinstance(relations, list):
@@ -127,6 +210,8 @@ def normalized_events(item: dict) -> list[dict]:
                 "metadata_source": "crossref_relation",
                 "record_id": None,
                 "evidence_roles": [role] if role else [],
+                "work_title": "",
+                "reason_summary": "",
                 "review_status": "pending_human_review",
             })
 
@@ -143,6 +228,8 @@ def normalized_events(item: dict) -> list[dict]:
             "metadata_source": "crossref_filter",
             "record_id": None,
             "evidence_roles": [role],
+            "work_title": "",
+            "reason_summary": "",
             "review_status": "pending_human_review",
         })
     return events
@@ -152,25 +239,40 @@ def deduplicate_events(raw_records: list[dict]) -> dict:
     clean_records = []
     totals = collections.Counter()
     for rec in raw_records:
-        merged: dict[tuple, dict] = {}
+        merged: dict[tuple[str, str], dict[str, Any]] = {}
         dropped_without_event = 0
-        for item in rec.get("evidence") or []:
+        evidence = rec.get("evidence") or []
+        titles_by_doi = {
+            str(item.get("doi") or "").lower().strip(): str(item.get("title") or "").strip()
+            for item in evidence
+            if item.get("doi") and item.get("title")
+        }
+
+        for item in evidence:
             events = normalized_events(item)
             if not events:
                 dropped_without_event += 1
             for event in events:
-                doi_pair = tuple(sorted(doi for doi in (event["notice_doi"], event["work_doi"]) if doi))
-                key = (event["event_type"], doi_pair or (event["notice_url"],))
-                if key in merged:
-                    merged[key]["evidence_roles"] = sorted(set(merged[key]["evidence_roles"] + event["evidence_roles"]))
-                    if merged[key]["metadata_source"] == "crossref_filter" and event["metadata_source"] != "crossref_filter":
-                        merged[key]["metadata_source"] = event["metadata_source"]
-                else:
+                event["work_title"] = event.get("work_title") or titles_by_doi.get(str(event.get("work_doi") or "").lower().strip(), "")
+                key = event_identity(event)
+                current = merged.get(key)
+                if current is None:
                     merged[key] = event
+                    continue
+
+                current["evidence_roles"] = sorted(set((current.get("evidence_roles") or []) + (event.get("evidence_roles") or [])))
+                for field in ("notice_doi", "notice_title", "notice_url", "notice_date", "work_doi", "work_title", "reason_summary", "record_id"):
+                    if not current.get(field) and event.get(field):
+                        current[field] = event[field]
+                source_rank = {"crossref_filter": 0, "crossref_relation": 1, "publisher": 2, "retraction-watch": 3}
+                if source_rank.get(str(event.get("metadata_source") or ""), 1) > source_rank.get(str(current.get("metadata_source") or ""), 1):
+                    current["metadata_source"] = event.get("metadata_source")
+                if event.get("severity") == "high_signal":
+                    current["severity"] = "high_signal"
+
         events = sorted(merged.values(), key=lambda x: (x["severity"] != "high_signal", x["event_type"], x["notice_date"], x["notice_doi"]))
         counts = collections.Counter(event["event_type"] for event in events)
-        for key, value in counts.items():
-            totals[key] += value
+        totals.update(counts)
         clean_records.append({
             "journal_id": rec.get("journal_id"),
             "title": rec.get("title"),
@@ -179,17 +281,17 @@ def deduplicate_events(raw_records: list[dict]) -> dict:
             "event_counts": dict(sorted(counts.items())),
             "high_signal_count": sum(event["severity"] == "high_signal" for event in events),
             "informational_count": sum(event["severity"] == "informational" for event in events),
-            "raw_evidence_count": len(rec.get("evidence") or []),
+            "raw_evidence_count": len(evidence),
             "dropped_without_explicit_event": dropped_without_event,
             "query_errors": rec.get("query_errors") or [],
             "status": rec.get("status"),
         })
     return {
-        "version": "1.2",
+        "version": "1.3",
         "generated_at": utc_now(),
-        "source": "Crossref REST API; eventos normalizados y deduplicados",
+        "source": "Crossref REST API; eventos normalizados y deduplicados por tipo y DOI de la obra",
         "scope": "pilot",
-        "interpretation": "Las correcciones y erratas son informativas. Retracciones, expresiones de preocupación, retiros y removals requieren revisión humana prioritaria.",
+        "interpretation": "Las correcciones y erratas son informativas. Retracciones, expresiones de preocupación, retiros y remociones requieren revisión humana prioritaria.",
         "totals_by_event_type": dict(sorted(totals.items())),
         "high_signal_total": sum(totals[t] for t in HIGH_SIGNAL_EVENTS),
         "records": clean_records,
@@ -202,6 +304,7 @@ def main() -> None:
     parser.add_argument("--output", default="data/evidencias/crossref_updates.json")
     parser.add_argument("--clean-output", default="data/evidencias/crossref_events_clean.json")
     parser.add_argument("--max-journals", type=int, default=30)
+    parser.add_argument("--reason-overrides", default="config/editorial_event_reason_overrides.csv")
     args = parser.parse_args()
 
     records = []
@@ -248,7 +351,9 @@ def main() -> None:
         "records": records,
     }
     write_json(args.output, raw_payload)
-    write_json(args.clean_output, deduplicate_events(records))
+    clean_payload = deduplicate_events(records)
+    apply_reason_overrides(clean_payload, read_reason_overrides(args.reason_overrides))
+    write_json(args.clean_output, clean_payload)
 
 
 if __name__ == "__main__":

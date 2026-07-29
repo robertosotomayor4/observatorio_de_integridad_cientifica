@@ -1,0 +1,8 @@
+﻿scope,journal_id,title,field_or_key,before,after,reason
+identity,J00015385,Acta Cardiologica,issns,0001-5385; 0373-7934; 1784-973X,0001-5385; 1784-973X,0373-7934 belongs to the separate related title Acta cardiologica. Supplementum
+identity,J00015385,Acta Cardiologica,publisher,Taylor & Francis (Unified),Taylor & Francis,Removed internal normalization suffix from the public record
+event,J00015385,Acta Cardiologica,10.1080/00015385.2020.1751978,addendum / informational,expression_of_concern / high_signal,Normalized from notice title and verified notice relationship
+event,J00015385,Acta Cardiologica,10.1080/00015385.2021.1963067,generic retraction record,structured retraction record,"Added article title, article DOI, notice DOI and communicated reason"
+logic,GLOBAL,All journals,editorial events,upstream type/severity only,normalized type from type and notice title,"Retractions, expressions of concern, withdrawals and removals are prioritized even when upstream metadata is mislabeled"
+logic,GLOBAL,All journals,human review summary,omitted when no explicit record,defaults to No iniciado,Human review state always appears in the integrated summary
+logic,GLOBAL,All journals,autocitation signals,generic strong/combined wording,same-family explanation,Source self-citation and JIF dependency are interpreted jointly without changing the approved category

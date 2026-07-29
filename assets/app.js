@@ -10,6 +10,8 @@ const STATE = {
   openAlexCorePromises: new Map(),
   openAlexEnriched: new Map(),
   openAlexEnrichedPromises: new Map(),
+  openAlexManifest: null,
+  openAlexManifestPromise: null,
   humanReviews: null,
   humanReviewsPromise: null,
   loaded: false,
@@ -185,7 +187,7 @@ function renderSuggestions() {
   $.suggestions.innerHTML = STATE.suggestions.map((journal, index) => `
     <button class="suggestion" type="button" role="option" data-suggestion-index="${index}" aria-selected="false">
       <span class="suggestion-title">${highlight(journal.preferred_title, query)}</span>
-      <span class="suggestion-issn">ISSN/eISSN: ${escapeHtml(journal.issns || "No disponible")}</span>
+      <span class="suggestion-issn">ISSN/eISSN: ${escapeHtml(publicIssnDisplay(journal.issns))}</span>
     </button>
   `).join("");
 
@@ -379,11 +381,57 @@ async function loadHumanReviews() {
   return STATE.humanReviewsPromise;
 }
 
-async function loadOpenAlexShard(kind, chunk) {
+async function loadOpenAlexManifest() {
+  if (STATE.openAlexManifest) return STATE.openAlexManifest;
+  if (STATE.openAlexManifestPromise) return STATE.openAlexManifestPromise;
+
+  STATE.openAlexManifestPromise = (async () => {
+    const base = "data/openalex_full/manifest.json";
+    try {
+      let payload = null;
+      if ("DecompressionStream" in window) {
+        try {
+          const response = await fetch(`${base}.gz`);
+          if (!response.ok) throw new Error("openalex-manifest-gzip");
+          const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+          payload = await new Response(stream).json();
+        } catch (error) {
+          const response = await fetch(base);
+          if (response.ok) payload = await response.json();
+        }
+      } else {
+        const response = await fetch(base);
+        if (response.ok) payload = await response.json();
+      }
+      STATE.openAlexManifest = payload || {};
+    } catch (error) {
+      console.warn("No se cargó el manifiesto de OpenAlex; se usará el modo compatible.", error);
+      STATE.openAlexManifest = {};
+    }
+    return STATE.openAlexManifest;
+  })();
+
+  return STATE.openAlexManifestPromise;
+}
+
+function openAlexChunkAvailable(manifest, kind, chunk) {
+  const field = kind === "core" ? "core_chunks" : "enriched_chunks";
+  const chunks = manifest?.[field];
+  // Compatibilidad con manifiestos antiguos: si no hay índice, se intenta cargar.
+  return !Array.isArray(chunks) || chunks.includes(chunk);
+}
+
+async function loadOpenAlexShard(kind, chunk, manifest = null) {
   const cache = kind === "core" ? STATE.openAlexCore : STATE.openAlexEnriched;
   const promises = kind === "core" ? STATE.openAlexCorePromises : STATE.openAlexEnrichedPromises;
   if (cache.has(chunk)) return cache.get(chunk);
   if (promises.has(chunk)) return promises.get(chunk);
+
+  if (!openAlexChunkAvailable(manifest, kind, chunk)) {
+    const empty = { records: {} };
+    cache.set(chunk, empty);
+    return empty;
+  }
 
   const promise = (async () => {
     let payload = { records: {} };
@@ -433,10 +481,11 @@ function mergeOpenAlexRecords(...records) {
 }
 
 async function loadComplementaryForJournal(journal) {
+  const manifest = await loadOpenAlexManifest();
   const [pilotRecords, corePayload, enrichedPayload] = await Promise.all([
     loadComplementaryData(),
-    loadOpenAlexShard("core", journal.detail_chunk),
-    loadOpenAlexShard("enriched", journal.detail_chunk)
+    loadOpenAlexShard("core", journal.detail_chunk, manifest),
+    loadOpenAlexShard("enriched", journal.detail_chunk, manifest)
   ]);
   const pilot = pilotRecords[journal.journal_id] || {};
   const core = (corePayload.records || {})[journal.journal_id] || null;
@@ -482,7 +531,7 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
       </header>
 
       <div class="general-grid">
-        ${infoItem("Editorial", journal.publisher)}
+        ${infoItem("Editorial", publicPublisherName(journal.publisher))}
         ${infoItem("País", journal.country)}
         ${infoItem("Área principal", journal.primary_area)}
         ${infoItem("Áreas registradas", journal.all_areas)}
@@ -561,6 +610,27 @@ function publicJournalTitle(value) {
   return overrides[title] || title;
 }
 
+function publicPublisherName(value) {
+  return String(value || "")
+    .replace(/\s*\((?:unified|normalized|normalised|normalizado|canonical)\)\s*$/i, "")
+    .trim();
+}
+
+function publicIssnDisplay(value) {
+  const seen = new Set();
+  const values = String(value || "")
+    .split(/[;,]+/)
+    .map(item => item.toUpperCase().replace(/[^0-9X]/g, ""))
+    .filter(item => item.length === 8)
+    .filter(item => {
+      if (seen.has(item)) return false;
+      seen.add(item);
+      return true;
+    })
+    .map(item => `${item.slice(0, 4)}-${item.slice(4)}`);
+  return values.length ? values.join("; ") : "No disponible";
+}
+
 function infoItem(label, value) {
   if (!value || value === "Unclassified") return "";
   return `<div class="info-item"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
@@ -606,6 +676,25 @@ function sourceSeriesRange(series, key) {
   const valid = sourceSeriesValues(series, key);
   if (!valid.length) return "";
   return `${valid[0].year}–${valid[valid.length - 1].year}`;
+}
+
+function consecutiveSourceWindow(series, key, endYear, count) {
+  const valuesByYear = new Map(
+    sourceSeriesValues(series, key).map(item => [Number(item.year), item])
+  );
+  const startYear = Number(endYear) - Number(count) + 1;
+  const window = [];
+  for (let year = startYear; year <= Number(endYear); year += 1) {
+    if (!valuesByYear.has(year)) return [];
+    window.push(valuesByYear.get(year));
+  }
+  return window;
+}
+
+function completeYearCount(series, currentYear = new Date().getFullYear()) {
+  return sourceSeriesValues(series, "works_count")
+    .filter(item => Number(item.year) < Number(currentYear))
+    .length;
 }
 
 function bibliometricSourceAvailability(journal, detail) {
@@ -712,10 +801,10 @@ function scimagoImpactReadingHtml(journal, detail) {
   const peak = usable.reduce((best, item) => Number(item.sjr) > Number(best.sjr) ? item : best, usable[0]);
   const best = bestQuartile(usable);
   const ended = sourceCoverageEndedBeforeCurrentPeriod(journal, detail, "scimago");
-  let text = `En la serie disponible, el SJR osciló entre ${numberFormat(Math.min(...usable.map(item => Number(item.sjr))))} y ${numberFormat(peak.sjr)}. El mejor cuartil alcanzado fue ${best} en ${peak.year}.`;
+  let text = `En la serie disponible, el SJR osciló entre ${sjrNumberFormat(Math.min(...usable.map(item => Number(item.sjr))))} y ${sjrNumberFormat(peak.sjr)}. El mejor cuartil alcanzado fue ${best} en ${peak.year}.`;
   text += ended
-    ? ` El último SJR correspondiente al periodo de cobertura fue ${numberFormat(latest.sjr)} (${latest.quartile || "cuartil no reportado"}) en ${latest.year}.`
-    : ` El valor más reciente es ${numberFormat(latest.sjr)} (${latest.quartile || "cuartil no reportado"}) en ${latest.year}.`;
+    ? ` El último SJR correspondiente al periodo de cobertura fue ${sjrNumberFormat(latest.sjr)} (${latest.quartile || "cuartil no reportado"}) en ${latest.year}.`
+    : ` El valor más reciente es ${sjrNumberFormat(latest.sjr)} (${latest.quartile || "cuartil no reportado"}) en ${latest.year}.`;
   if (coverageEnd && series.some(item => Number(item.year) > coverageEnd)) text += " Los valores posteriores se muestran de forma diferenciada y no representan cobertura vigente.";
   return `<div class="source-reading scopus impact-reading"><strong>Lectura de la trayectoria del SJR</strong><p>${escapeHtml(text)}</p></div>`;
 }
@@ -803,9 +892,60 @@ function quantitativeInterpretation(journal, detail) {
     }
     return "La serie disponible cumple los mínimos definidos para los indicadores aplicables. No se identificaron anomalías cuantitativas relevantes. Este resultado no equivale a una certificación de calidad o integridad editorial.";
   }
-  if (status === "Moderate alert") return "Se identificaron patrones cuantitativos que justifican una revisión cualitativa antes de formular una conclusión más amplia.";
-  if (status === "High alert") return "Se identificaron patrones cuantitativos fuertes o combinados que requieren una revisión cualitativa prioritaria.";
+  if (status === "Moderate alert" || status === "High alert") {
+    const details = quantitativeActivatedSignals(journal);
+    const level = status === "High alert" ? "La alerta alta" : "La alerta moderada";
+    if (!details.sentences.length) {
+      return status === "High alert"
+        ? "Se identificaron patrones cuantitativos fuertes o combinados que requieren una revisión cualitativa prioritaria."
+        : "Se identificaron patrones cuantitativos que justifican una revisión cualitativa antes de formular una conclusión más amplia.";
+    }
+    const opening = `${level} se origina en ${joinSpanish(details.sentences)}.`;
+    const familyNote = details.selfCitationEvidenceCount > 1
+      ? " Las evidencias de autocitación y dependencia del JIF pertenecen a una misma familia de señal y deben interpretarse conjuntamente, no como fenómenos completamente independientes."
+      : "";
+    const noAdditional = details.selfCitationEvidenceCount > 0 && !details.productionSignal && !details.sjrSignal
+      ? " Los indicadores de producción y la trayectoria del SJR no activaron señales adicionales."
+      : "";
+    const action = status === "High alert"
+      ? " Se requiere una revisión cualitativa prioritaria antes de formular una conclusión editorial más amplia."
+      : " Se recomienda complementar el resultado con una revisión cualitativa.";
+    return `${opening}${familyNote}${noAdditional}${action}`;
+  }
   return "No se dispone de información suficiente para aplicar la evaluación cuantitativa.";
+}
+
+function quantitativeActivatedSignals(journal) {
+  const sentences = [];
+  let selfCitationEvidenceCount = 0;
+  const sourceSelfActive = ["Moderate", "Extreme"].includes(journal.source_self_signal);
+  const jifSelfActive = ["Moderate", "Extreme"].includes(journal.jif_self_signal);
+  const productionSources = [];
+  if (["Moderate", "Extreme"].includes(journal.production_signal_scimago)) productionSources.push("SCImago");
+  if (["Moderate", "Extreme"].includes(journal.production_signal_incites)) productionSources.push("InCites");
+  const productionSignal = productionSources.length > 0;
+  const sjrSignal = ["Moderate", "Extreme"].includes(journal.sjr_trajectory_signal);
+
+  if (sourceSelfActive && hasMetricValue(journal.source_self_cite_share)) {
+    const intensity = journal.source_self_signal === "Extreme" ? "una proporción muy alta" : "una proporción elevada";
+    sentences.push(`${intensity} de autocitas de la revista (${percentage(journal.source_self_cite_share)})`);
+    selfCitationEvidenceCount += 1;
+  }
+  if (jifSelfActive && hasMetricValue(journal.jif_self_dependency)) {
+    const intensity = journal.jif_self_signal === "Extreme" ? "una reducción muy alta" : "una reducción elevada";
+    sentences.push(`${intensity} del JIF al excluir las autocitas (${percentage(journal.jif_self_dependency)})`);
+    selfCitationEvidenceCount += 1;
+  }
+  if (productionSignal) {
+    sentences.push(`una variación atípica de la producción registrada en ${joinSpanish(productionSources)}`);
+  }
+  if (sjrSignal) {
+    sentences.push("una variación atípica de la trayectoria del SJR");
+  }
+  if (["Moderate", "Extreme"].includes(journal.cnci_signal) && hasMetricValue(journal.cnci_2024)) {
+    sentences.push(`una variación relevante del CNCI documental (${numberFormat(journal.cnci_2024)})`);
+  }
+  return { sentences, selfCitationEvidenceCount, productionSignal, sjrSignal };
 }
 
 function evaluationSummaryHtml(journal, detail, complementary, humanReview) {
@@ -856,11 +996,21 @@ function evaluationSummaryHtml(journal, detail, complementary, humanReview) {
       </section>`;
   }
 
+  if (autoStats.total > 0 && (quantStatus === "High alert" || quantStatus === "Moderate alert")) {
+    const high = quantStatus === "High alert";
+    const automatedSentence = automatedPrioritySentence(autoStats);
+    return `
+      <section class="official-banner removal">
+        <div class="official-icon">!</div>
+        <div><p class="section-kicker">Resumen de la evaluación</p><h2>${high ? "Alerta cuantitativa alta; eventos editoriales documentados" : "Alerta cuantitativa; eventos editoriales documentados"}</h2><p>${escapeHtml(quantitativeInterpretation(journal, detail))} ${escapeHtml(automatedSentence)}. Estos resultados deben revisarse conjuntamente y no permiten concluir por sí solos sobre la calidad o integridad global de la revista.</p>${signals}</div>
+      </section>`;
+  }
+
   if (autoStats.total > 0) {
     return `
       <section class="official-banner removal">
         <div class="official-icon">!</div>
-        <div><p class="section-kicker">Resumen de la evaluación</p><h2>Hallazgos editoriales que requieren revisión</h2><p>${escapeHtml(automatedPrioritySentence(autoStats))} Estos hallazgos aportan información relevante para la toma de decisiones, pero no permiten concluir por sí solos sobre la calidad o integridad global de la revista.</p>${signals}</div>
+        <div><p class="section-kicker">Resumen de la evaluación</p><h2>Hallazgos editoriales que requieren revisión</h2><p>${escapeHtml(automatedPrioritySentence(autoStats))}. Estos hallazgos aportan información relevante para la toma de decisiones, pero no permiten concluir por sí solos sobre la calidad o integridad global de la revista.</p>${signals}</div>
       </section>`;
   }
 
@@ -887,7 +1037,6 @@ function evaluationSummaryHtml(journal, detail, complementary, humanReview) {
       <div><p class="section-kicker">Resumen de la evaluación</p><h2>Sin alertas oficiales documentadas</h2><p>No se identificaron retiros, desindexaciones u otros cambios adversos documentados en las fuentes integradas.</p>${signals}</div>
     </section>`;
 }
-
 function integratedObservedSummary(journal, detail, complementary, autoStats, quantStatus) {
   const parts = [];
   const sourceText = sourceOverviewSentence(journal, detail);
@@ -932,33 +1081,147 @@ function summarySignalsHtml(complementary, autoStats, quantStatus, humanReview, 
   const items = [];
   const quantText = journal && detail ? publicQuantitativeLabel(journal, detail) : quantLabel(quantStatus);
   items.push(`<span><strong>Evaluación cuantitativa:</strong> ${escapeHtml(quantText)}</span>`);
-  if (humanReview) {
-    const humanLabel = humanReview.status === "Culminada" && humanReview.result
-      ? humanReview.result
-      : humanReview.status;
-    items.push(`<span><strong>Revisión humana:</strong> ${escapeHtml(humanLabel)}</span>`);
-  }
+  const humanStatus = normalizedHumanReviewStatus(humanReview);
+  const humanResult = normalizedHumanReviewResult(humanReview);
+  const humanLabel = humanStatus === "Culminada" && humanResult ? humanResult : humanStatus;
+  items.push(`<span><strong>Revisión humana:</strong> ${escapeHtml(humanLabel)}</span>`);
   if (!complementary) items.push("<span><strong>Revisión automatizada:</strong> No ejecutada</span>");
   else if (autoStats.total > 0) items.push(`<span><strong>Revisión automatizada:</strong> ${escapeHtml(automatedPrioritySentence(autoStats))}</span>`);
   else items.push("<span><strong>Revisión automatizada:</strong> Sin hallazgos en las consultas ejecutadas</span>");
   return `<div class="summary-signal-list integrated">${items.join("")}</div>`;
 }
 
+function normalizedEditorialEventType(event) {
+  const raw = String(event?.event_type || event?.type || "").trim().toLowerCase().replace(/[ -]+/g, "_");
+  const title = [event?.notice_title, event?.title, event?.work_title, event?.label].filter(Boolean).join(" ").toLowerCase();
+  if (/(?:expression|expresion) of concern|expresi[oó]n de preocupaci[oó]n/.test(title) || raw === "expression_of_concern") return "expression_of_concern";
+  if (/retraction|retractaci[oó]n/.test(title) || raw === "retraction") return "retraction";
+  if (/withdrawal|withdrawn|retiro del art[ií]culo/.test(title) || ["withdrawal", "withdrawn"].includes(raw)) return "withdrawal";
+  if (/removal|removed|remoci[oó]n/.test(title) || raw === "removal") return "removal";
+  return raw || "other";
+}
+
+function isPriorityEditorialEvent(event) {
+  return event?.severity === "high_signal" || ["retraction", "expression_of_concern", "withdrawal", "removal"].includes(normalizedEditorialEventType(event));
+}
+
+function automatedEventSource(metadataSource) {
+  if (metadataSource === "retraction-watch") return "Retraction Watch / Crossref";
+  if (metadataSource === "publisher") return "Editorial / Crossref";
+  return "Crossref";
+}
+
+function automatedEditorialEventIdentity(event) {
+  const type = event.type || normalizedEditorialEventType(event);
+  const workDoi = normalizeDoi(event.workDoi || event.work_doi);
+  const noticeDoi = normalizeDoi(event.noticeDoi || event.notice_doi);
+  const fallback = normalize([event.title, event.noticeTitle, event.notice_title, event.date, event.notice_date].filter(Boolean).join("|"));
+  return `${type}|${workDoi || noticeDoi || fallback}`;
+}
+
+function mergeAutomatedEditorialEvent(current, incoming) {
+  if (!current) return incoming;
+  const merged = { ...current };
+  ["noticeDoi", "workDoi", "noticeTitle", "workTitle", "title", "date", "source", "url", "reason", "metadataSource"].forEach(field => {
+    if (!merged[field] && incoming[field]) merged[field] = incoming[field];
+  });
+  if (incoming.sourcePriority > current.sourcePriority) {
+    ["source", "url", "metadataSource"].forEach(field => {
+      if (incoming[field]) merged[field] = incoming[field];
+    });
+    merged.sourcePriority = incoming.sourcePriority;
+  }
+  if (incoming.severity === "high_signal") merged.severity = "high_signal";
+  return merged;
+}
+
+function cleanEditorialDisplayTitle(value) {
+  let title = String(value || "").trim();
+  if (!title) return "";
+  const prefixes = [
+    /^RETRACTED\s+ARTICLE\s*:\s*/i,
+    /^RETRACTION\s*:\s*/i,
+    /^RETRACTED\s*:\s*/i,
+    /^WITHDRAWN\s+ARTICLE\s*:\s*/i,
+    /^WITHDRAWAL\s*:\s*/i,
+    /^EXPRESSION\s+OF\s+CONCERN\s*:\s*/i,
+    /^EXPRESI[ÓO]N\s+DE\s+PREOCUPACI[ÓO]N\s*:\s*/i,
+    /^ART[ÍI]CULO\s+RETRACTADO\s*:\s*/i
+  ];
+  prefixes.forEach(pattern => { title = title.replace(pattern, "").trim(); });
+  return title;
+}
+
+function automatedEventReason(event) {
+  return String(
+    event?.reason_summary
+    || event?.reason
+    || event?.reason_text
+    || event?.reason_description
+    || event?.description
+    || ""
+  ).replace(/\s+/g, " ").trim();
+}
+
+function normalizedAutomatedEditorialEvents(complementary) {
+  if (!complementary) return [];
+  const merged = new Map();
+  const add = event => {
+    const key = automatedEditorialEventIdentity(event);
+    merged.set(key, mergeAutomatedEditorialEvent(merged.get(key), event));
+  };
+
+  (complementary.crossref?.events || []).filter(isPriorityEditorialEvent).forEach(event => {
+    const type = normalizedEditorialEventType(event);
+    const noticeDoi = normalizeDoi(event.notice_doi);
+    const workDoi = normalizeDoi(event.work_doi);
+    const noticeTitle = String(event.notice_title || "").trim();
+    const genericNotice = /^(retraction|retractaci[oó]n|(?:expression|expresion) of concern|expresi[oó]n de preocupaci[oó]n)$/i.test(noticeTitle);
+    const workTitle = cleanEditorialDisplayTitle(event.work_title || "");
+    const displayNoticeTitle = cleanEditorialDisplayTitle(noticeTitle);
+    add({
+      type,
+      severity: event.severity || "high_signal",
+      noticeDoi,
+      workDoi,
+      noticeTitle,
+      workTitle,
+      title: workTitle || (!genericNotice ? displayNoticeTitle : "") || `${editorialEventLabel(type)} documentada`,
+      date: event.notice_date || "",
+      source: automatedEventSource(event.metadata_source),
+      url: safeDoiUrl(event.notice_url || noticeDoi || workDoi),
+      reason: automatedEventReason(event),
+      metadataSource: event.metadata_source || "crossref",
+      sourcePriority: 2
+    });
+  });
+
+  (complementary.openalex?.retracted_works || []).forEach(item => {
+    const workDoi = normalizeDoi(item.doi);
+    add({
+      type: "retraction",
+      severity: "high_signal",
+      noticeDoi: "",
+      workDoi,
+      noticeTitle: "",
+      workTitle: cleanEditorialDisplayTitle(item.title || ""),
+      title: cleanEditorialDisplayTitle(item.title || "") || "Obra marcada como retractada",
+      date: item.year ? String(item.year) : "",
+      source: "OpenAlex",
+      url: safeDoiUrl(item.doi),
+      reason: item.cited_by_count != null ? `${integerFormat(item.cited_by_count)} citas registradas en OpenAlex` : "",
+      metadataSource: "openalex",
+      sourcePriority: 1
+    });
+  });
+
+  return [...merged.values()].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || a.type.localeCompare(b.type));
+}
+
 function automatedPriorityStats(complementary) {
   const counts = {};
-  const events = (complementary?.crossref?.events || []).filter(item => item.severity === "high_signal");
-  const seen = new Set();
-  events.forEach(event => {
-    const key = normalizeDoi(event.notice_doi || event.work_doi) || `${event.event_type}|${event.notice_title}|${event.notice_date}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    counts[event.event_type || "other"] = (counts[event.event_type || "other"] || 0) + 1;
-  });
-  (complementary?.openalex?.retracted_works || []).forEach(item => {
-    const key = normalizeDoi(item.doi) || `openalex|${item.title}|${item.year}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    counts.retraction = (counts.retraction || 0) + 1;
+  normalizedAutomatedEditorialEvents(complementary).forEach(event => {
+    counts[event.type] = (counts[event.type] || 0) + 1;
   });
   return { counts, total: Object.values(counts).reduce((sum, value) => sum + value, 0) };
 }
@@ -979,9 +1242,9 @@ function automatedPrioritySentence(stats) {
     const pair = labels[key] || labels.other;
     parts.push(`${count} ${count === 1 ? pair[0] : pair[1]}`);
   });
-  return `Se localizaron ${stats.total} evento${stats.total === 1 ? "" : "s"} editorial${stats.total === 1 ? "" : "es"} prioritario${stats.total === 1 ? "" : "s"}: ${joinSpanish(parts)}`;
+  const verb = stats.total === 1 ? "Se localizó" : "Se localizaron";
+  return `${verb} ${stats.total} evento${stats.total === 1 ? "" : "s"} editorial${stats.total === 1 ? "" : "es"} prioritario${stats.total === 1 ? "" : "s"}: ${joinSpanish(parts)}`;
 }
-
 function hasHistoricalWosData(detail) {
   return Array.isArray(detail?.incites) && detail.incites.some(item => item && item.year !== "" && item.year != null);
 }
@@ -1269,6 +1532,46 @@ function inferSingleYearProductionSignal(journal, detail) {
   return best;
 }
 
+function sustainedProductionLevelAfterJump(journal, detail, candidate) {
+  if (!candidate) return null;
+  const series = productionSeriesForSource(journal, detail, "scimago")
+    .filter(item => Number(item.total_docs_year) > 0)
+    .sort((a, b) => Number(a.year) - Number(b.year));
+  const index = series.findIndex(item => Number(item.year) === Number(candidate.year));
+  if (index < 0) return null;
+
+  const previousValues = series
+    .slice(Math.max(0, index - 3), index)
+    .map(item => Number(item.total_docs_year))
+    .filter(Number.isFinite);
+  const previousMedian = median(previousValues);
+  const sustainedThreshold = Math.max(
+    Number(candidate.currentValue) * 0.70,
+    Number.isFinite(previousMedian) ? previousMedian * 2 : 0
+  );
+
+  const sustained = [];
+  let expectedYear = Number(candidate.year) + 1;
+  for (let cursor = index + 1; cursor < series.length; cursor += 1) {
+    const item = series[cursor];
+    const year = Number(item.year);
+    const value = Number(item.total_docs_year);
+    if (year !== expectedYear || value < sustainedThreshold) break;
+    sustained.push({ year, value });
+    expectedYear += 1;
+  }
+  if (!sustained.length) return null;
+
+  const next = series[index + 1 + sustained.length] || null;
+  return {
+    startYear: Number(candidate.year),
+    endYear: sustained.at(-1).year,
+    endValue: sustained.at(-1).value,
+    nextYear: next ? Number(next.year) : null,
+    nextValue: next ? Number(next.total_docs_year) : null
+  };
+}
+
 function scimagoPersistenceMetric(journal, detail) {
   const years = Number(journal.production_persistent_years || 0);
   const status = journal.production_persistence_status || "";
@@ -1293,10 +1596,23 @@ function scimagoPersistenceMetric(journal, detail) {
   if (years >= 2 || status === "Persistent growth") return { label: "Persistencia de la producción", value: `${years || 2} años`, note: "El crecimiento atípico se repitió en más de un año de la ventana evaluada.", tone: years >= 3 ? "high" : "moderate" };
   if (years === 1 || status === "Single-year signal") {
     const candidate = inferSingleYearProductionSignal(journal, detail);
+    const sustained = sustainedProductionLevelAfterJump(journal, detail, candidate);
+    if (candidate && sustained) {
+      const label = ended ? "Expansión histórica de la producción" : "Nivel elevado posterior al crecimiento";
+      const value = `${sustained.startYear}–${sustained.endYear}`;
+      const decline = sustained.nextYear && Number.isFinite(sustained.nextValue)
+        ? ` En ${sustained.nextYear}, la producción descendió a ${integerFormat(sustained.nextValue)} documentos.`
+        : "";
+      const limitation = ended
+        ? " Este patrón corresponde a la trayectoria histórica y no constituye una evaluación del periodo actual."
+        : " El patrón debe interpretarse junto con el resto de los indicadores y no modifica por sí solo la categoría pública.";
+      const note = `La producción pasó de ${integerFormat(candidate.previousValue)} documentos en ${candidate.previousYear} a ${integerFormat(candidate.currentValue)} en ${candidate.year} y se mantuvo en un nivel elevado hasta ${sustained.endYear} (${integerFormat(sustained.endValue)} documentos).${decline}${limitation}`;
+      return { label, value, note, tone: ended ? "historical" : "normal" };
+    }
     const label = ended ? "Señal histórica de producción" : "Persistencia de la producción";
     const value = candidate ? String(candidate.year) : "1 año";
     const note = candidate
-      ? `La producción pasó de ${integerFormat(candidate.previousValue)} documentos en ${candidate.previousYear} a ${integerFormat(candidate.currentValue)} en ${candidate.year}. El aumento no se repitió en otro año y, por ello, no se considera persistente.`
+      ? `La producción pasó de ${integerFormat(candidate.previousValue)} documentos en ${candidate.previousYear} a ${integerFormat(candidate.currentValue)} en ${candidate.year}. En los años siguientes no se mantuvo un nivel comparable, por lo que no se considera una señal persistente.`
       : "La señal apareció en un solo año de la ventana evaluada y no se considera persistente.";
     return { label, value, note, tone: ended ? "historical" : "normal" };
   }
@@ -1320,9 +1636,9 @@ function scimagoSjrMetric(journal, detail) {
   const usable = inCoverage.length ? inCoverage : series;
   const peak = usable.length ? usable.reduce((best, item) => Number(item.sjr) > Number(best.sjr) ? item : best, usable[0]) : null;
   const quartile = bestQuartile(usable) !== "No reportado" ? bestQuartile(usable) : (journal.sjr_quartile || "No reportado");
-  const peakText = peak ? ` · mejor valor: ${numberFormat(peak.sjr)} (${peak.year})` : "";
+  const peakText = peak ? ` · mejor valor: ${sjrNumberFormat(peak.sjr)} (${peak.year})` : "";
   const postCoverage = coverageEnd && series.some(item => Number(item.year) > coverageEnd);
-  return { label: coverageEnd && coverageEnd < 2025 ? `Último SJR durante la cobertura (${year})` : `SJR ${year}`.trim(), value: numberFormat(value), note: `Mejor cuartil alcanzado: ${quartile}${peakText}${postCoverage ? ". SCImago registra valores posteriores, pero no implican cobertura vigente." : ""}`, tone: "normal" };
+  return { label: coverageEnd && coverageEnd < 2025 ? `Último SJR durante la cobertura (${year})` : `SJR ${year}`.trim(), value: sjrNumberFormat(value), note: `Mejor cuartil alcanzado: ${quartile}${peakText}${postCoverage ? ". SCImago registra valores posteriores, pero no implican cobertura vigente." : ""}`, tone: "normal" };
 }
 
 function scimagoTrajectoryMetric(journal, detail) {
@@ -1337,8 +1653,8 @@ function scimagoTrajectoryMetric(journal, detail) {
   if (!ended && hasMetricValue(ratio)) {
     const change = (Number(ratio) - 1) * 100;
     const value = `${change >= 0 ? "+" : ""}${change.toFixed(1)} %`;
-    const baselineText = hasMetricValue(baseline) ? ` frente a la mediana 2020–2024 (${numberFormat(baseline)})` : " frente al periodo 2020–2024";
-    const absText = hasMetricValue(absolute) ? `; cambio absoluto: ${Number(absolute) >= 0 ? "+" : ""}${numberFormat(absolute)}` : "";
+    const baselineText = hasMetricValue(baseline) ? ` frente a la mediana 2020–2024 (${sjrNumberFormat(baseline)})` : " frente al periodo 2020–2024";
+    const absText = hasMetricValue(absolute) ? `; cambio absoluto: ${Number(absolute) >= 0 ? "+" : ""}${sjrNumberFormat(absolute)}` : "";
     if (signal === "Extreme") return { label: "Variación del SJR 2025", value, note: `Variación extrema${baselineText}${absText}.`, tone: "high" };
     if (signal === "Moderate") return { label: "Variación del SJR 2025", value, note: `Variación moderada${baselineText}${absText}.`, tone: "moderate" };
     return { label: "Variación del SJR 2025", value, note: `${value}${baselineText}${absText}. Variación dentro del rango esperado.`, tone: "normal" };
@@ -1348,7 +1664,7 @@ function scimagoTrajectoryMetric(journal, detail) {
     const latest = series.at(-1);
     const change = Number(first.sjr) !== 0 ? ((Number(latest.sjr) - Number(first.sjr)) / Number(first.sjr)) * 100 : null;
     const changeText = change == null ? "" : `${change >= 0 ? "+" : ""}${change.toFixed(1)} %`;
-    return { label: "Trayectoria SJR", value: `${first.year}–${latest.year}`, note: `Durante la cobertura pasó de ${numberFormat(first.sjr)} a ${numberFormat(latest.sjr)}${changeText ? ` (${changeText})` : ""}. La gráfica muestra cada año.`, tone: ended ? "historical" : "normal" };
+    return { label: "Trayectoria SJR", value: `${first.year}–${latest.year}`, note: `Durante la cobertura pasó de ${sjrNumberFormat(first.sjr)} a ${sjrNumberFormat(latest.sjr)}${changeText ? ` (${changeText})` : ""}. La gráfica muestra cada año.`, tone: ended ? "historical" : "normal" };
   }
   return { label: "Trayectoria SJR", value: "Información insuficiente para evaluar", note: "Se requiere más de un año con SJR para describir su evolución.", tone: "limited" };
 }
@@ -1362,28 +1678,31 @@ function selfCitationMetric(journal) {
 
 function cnciMetric(journal) {
   if (!hasMetricValue(journal.cnci_2024)) return { label: "CNCI documental (complementario)", value: "Dato no disponible", note: "El CNCI no está disponible para el periodo consultado de esta revista.", tone: "missing" };
-  if (journal.cnci_signal === "Extreme") return { label: "CNCI documental (complementario)", value: numberFormat(journal.cnci_2024), note: "Variación extrema del impacto normalizado de los documentos; requiere revisión.", tone: "high" };
-  if (journal.cnci_signal === "Moderate") return { label: "CNCI documental (complementario)", value: numberFormat(journal.cnci_2024), note: "Variación elevada del impacto normalizado de los documentos; requiere revisión.", tone: "moderate" };
-  return { label: "CNCI documental (complementario)", value: numberFormat(journal.cnci_2024), note: "Impacto normalizado de los documentos, sin anomalía detectada. No sustituye al JIF.", tone: "normal" };
+  const value = Number(journal.cnci_2024);
+  if (value === 0) return { label: "CNCI documental (complementario)", value: "0", note: "Valor reportado: 0. Debe interpretarse considerando la cobertura disponible de documentos y citas. Por sí solo no permite concluir la presencia ni la ausencia de una anomalía y no sustituye al JIF.", tone: "limited" };
+  if (journal.cnci_signal === "Extreme") return { label: "CNCI documental (complementario)", value: numberFormat(value), note: "Variación extrema del impacto normalizado de los documentos; requiere revisión contextual y no sustituye al JIF.", tone: "high" };
+  if (journal.cnci_signal === "Moderate") return { label: "CNCI documental (complementario)", value: numberFormat(value), note: "Variación elevada del impacto normalizado de los documentos; requiere revisión contextual y no sustituye al JIF.", tone: "moderate" };
+  const position = value > 1.05 ? "superior" : value < 0.95 ? "inferior" : "cercano";
+  return { label: "CNCI documental (complementario)", value: numberFormat(value), note: `Impacto de citación normalizado ${position} al promedio mundial esperado para documentos comparables. Se presenta como contexto; no constituye por sí solo una señal de integridad ni sustituye al JIF.`, tone: "normal" };
 }
-
 function jifMetric(journal) {
   if (!hasMetricValue(journal.jif_current)) return { label: "JIF", value: "Dato no disponible", note: "El JIF no está disponible en los datos de InCites consultados para esta revista.", tone: "missing" };
-  return { label: "JIF disponible en InCites", value: numberFormat(journal.jif_current), note: `Cuartil JIF: ${journal.jif_quartile || "No reportado"}. Se muestra como valor de referencia de la revista; no se interpreta como una serie histórica del JIF.`, tone: "normal" };
+  return { label: "JIF disponible en InCites", value: numberFormat(journal.jif_current), note: `Cuartil JIF: ${journal.jif_quartile || "No reportado"}. Valor de referencia de la revista para el periodo consultado; no se interpreta como una serie histórica del JIF.`, tone: "normal" };
 }
-
 function jifDependencyMetric(journal) {
-  if (!hasMetricValue(journal.jif_current)) return { label: "JIF sin autocitas", value: "Dato no disponible", note: "Sin un JIF disponible no puede evaluarse su diferencia respecto del valor sin autocitas.", tone: "missing" };
+  const label = "Dependencia del JIF respecto de autocitas";
+  if (!hasMetricValue(journal.jif_current)) {
+    return { label, value: "Dato no disponible", note: "Sin un JIF disponible no puede evaluarse cuánto depende el indicador de las autocitas de la revista.", tone: "missing" };
+  }
   if (!hasMetricValue(journal.jif_without_self) || !hasMetricValue(journal.jif_self_dependency)) {
-    return { label: "JIF sin autocitas", value: "Información insuficiente para evaluar", note: "Existe un JIF disponible, pero falta el valor sin autocitas o alguno de los datos necesarios para medir la dependencia.", tone: "limited" };
+    return { label, value: "Información insuficiente para evaluar", note: "Existe un JIF disponible, pero falta el valor sin autocitas o alguno de los datos necesarios para calcular la dependencia.", tone: "limited" };
   }
   const dependency = percentage(journal.jif_self_dependency);
-  const explanation = `Al retirar las autocitas, el JIF baja de ${numberFormat(journal.jif_current)} a ${numberFormat(journal.jif_without_self)}. La diferencia equivale al ${dependency} del JIF original.`;
-  if (journal.jif_self_signal === "Extreme") return { label: "Dependencia del JIF respecto de autocitas", value: dependency, note: `${explanation} Es una dependencia muy alta y requiere revisión cualitativa.`, tone: "high" };
-  if (journal.jif_self_signal === "Moderate") return { label: "Dependencia del JIF respecto de autocitas", value: dependency, note: `${explanation} Es una dependencia elevada y conviene revisarla junto con otras evidencias.`, tone: "moderate" };
-  return { label: "Dependencia del JIF respecto de autocitas", value: dependency, note: `${explanation} No se detectó una dependencia atípica.`, tone: "normal" };
+  const note = `JIF reportado: ${numberFormat(journal.jif_current)}; JIF sin autocitas: ${numberFormat(journal.jif_without_self)}. La reducción equivale al ${dependency} del valor original.`;
+  if (journal.jif_self_signal === "Extreme") return { label, value: dependency, note: `${note} Dependencia muy alta de las autocitas; requiere revisión cualitativa.`, tone: "high" };
+  if (journal.jif_self_signal === "Moderate") return { label, value: dependency, note: `${note} Dependencia elevada; conviene revisarla junto con las demás evidencias de la misma familia.`, tone: "moderate" };
+  return { label, value: dependency, note: `${note} No se detectó una dependencia atípica.`, tone: "normal" };
 }
-
 function jciMetric(journal) {
   if (!hasMetricValue(journal.jci)) return { label: "JCI", value: "Dato no disponible", note: "El JCI no está disponible para esta revista en los datos de InCites consultados.", tone: "missing" };
   return { label: "JCI", value: numberFormat(journal.jci), note: `Cuartil JCI: ${journal.jci_quartile || "No reportado"}`, tone: "normal" };
@@ -1407,6 +1726,10 @@ function percentage(value) {
 
 function numberFormat(value) {
   return new Intl.NumberFormat("es-PE", { maximumFractionDigits: 2 }).format(Number(value));
+}
+
+function sjrNumberFormat(value) {
+  return new Intl.NumberFormat("es-PE", { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(Number(value));
 }
 
 function combinedTimelineEvents(journal, detail, complementary) {
@@ -1465,18 +1788,15 @@ function combinedTimelineEvents(journal, detail, complementary) {
     combined.push({ source: "WoS", event_type: "Data series end", event_year: incitesEnd, title: `Último año con información histórica disponible en InCites: ${incitesEnd}`, reason: "Esta fecha no necesariamente corresponde al año oficial de desindexación en Web of Science.", synthetic_coverage: true });
   }
 
-  const seen = new Set();
-  (complementary?.crossref?.events || []).filter(item => item.severity === "high_signal").forEach(event => {
-    const key = normalizeDoi(event.notice_doi || event.work_doi) || `${event.event_type}|${event.notice_title}|${event.notice_date}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    combined.push({ source: event.metadata_source === "retraction-watch" ? "Retraction Watch / Crossref" : "Crossref", event_type: event.event_type, event_date: event.notice_date || "", title: event.notice_title || editorialEventLabel(event.event_type), reason: event.work_doi ? `Registro asociado: ${event.work_doi}` : "", automated_evidence: true });
-  });
-  (complementary?.openalex?.retracted_works || []).forEach(item => {
-    const key = normalizeDoi(item.doi) || `openalex|${item.title}|${item.year}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    combined.push({ source: "OpenAlex", event_type: "retraction", event_year: item.year || "", title: item.title || "Obra marcada como retractada", reason: item.doi ? `DOI: ${normalizeDoi(item.doi)}` : "", automated_evidence: true });
+  normalizedAutomatedEditorialEvents(complementary).forEach(event => {
+    combined.push({
+      source: event.source,
+      event_type: event.type,
+      event_date: event.date || "",
+      title: event.title || editorialEventLabel(event.type),
+      reason: event.reason || (event.workDoi ? `DOI del artículo: ${event.workDoi}` : ""),
+      automated_evidence: true
+    });
   });
   return combined;
 }
@@ -1612,6 +1932,9 @@ function chartBlock(title, series, key, sourceClass, measureLabel = "documentos"
   const xStep = valid.length > 1 ? (width - padding.left - padding.right) / (valid.length - 1) : 0;
   const chartHeight = height - padding.top - padding.bottom;
   const formatValue = value => options.decimals != null
+    ? new Intl.NumberFormat("es-PE", { minimumFractionDigits: options.decimals, maximumFractionDigits: options.decimals }).format(Number(value))
+    : integerFormat(value);
+  const formatAxisValue = value => options.decimals != null
     ? new Intl.NumberFormat("es-PE", { minimumFractionDigits: 0, maximumFractionDigits: options.decimals }).format(Number(value))
     : integerFormat(value);
   const points = valid.map((item, index) => {
@@ -1661,7 +1984,7 @@ function chartBlock(title, series, key, sourceClass, measureLabel = "documentos"
   const gridLines = [0.25, 0.5, 0.75, 1].map(fraction => {
     const y = height - padding.bottom - fraction * chartHeight;
     const value = maximum * fraction;
-    return `<line class="grid-line" x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}"></line><text class="axis-value" x="8" y="${(y + 4).toFixed(1)}">${escapeHtml(formatValue(value))}</text>`;
+    return `<line class="grid-line" x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}"></line><text class="axis-value" x="8" y="${(y + 4).toFixed(1)}">${escapeHtml(formatAxisValue(value))}</text>`;
   }).join("");
   const latest = options.headlineItem || valid[valid.length - 1];
   const headlineCurrent = currentYear && Number(latest.year) >= currentYear ? " · año en curso" : "";
@@ -1704,9 +2027,8 @@ function effectiveHumanReview(journal, record) {
       return { status: "En proceso", result: "", review_date: journal.review_date || "", public_summary: journal.qualitative_summary || "", evidence: [], legacy: true };
     }
   }
-  return null;
+  return { status: "No iniciado", result: "", review_date: "", evidence: [], inferred_default: true };
 }
-
 function normalizedHumanReviewStatus(review) {
   const raw = String(review?.status || "").trim();
   const value = raw.toLowerCase();
@@ -1862,10 +2184,7 @@ function openAlexSectionHtml(openalex, journal, detail) {
   const assessment = openAlexCoverageAssessment(openalex, journal, detail);
   const hIndex = source.summary_stats?.h_index;
   const oaShare = openalex.oa_share == null ? "Sin dato" : `${openalex.oa_share} %`;
-  const extraFlags = assessment.incomplete
-    ? [{ code: "incomplete_recent_coverage", message: assessment.explanation }]
-    : [];
-  const quality = openAlexQualityHtml([...(openalex.quality_flags || []), ...extraFlags]);
+  const quality = openAlexQualityHtml(openalex.quality_flags || []);
   const openAlexUrl = source.id || "";
   const recentProduction = sourceSeriesValues(production, "works_count")
     .filter(item => Number(item.year) >= 2020);
@@ -1879,18 +2198,21 @@ function openAlexSectionHtml(openalex, journal, detail) {
     : "Citas acumuladas de documentos publicados por año en OpenAlex";
   const citationsContextNote = "Los documentos publicados en los años más recientes han tenido menos tiempo para acumular citas. Estos valores no deben interpretarse por sí solos como una disminución del impacto de la revista.";
   const narrative = assessment.incomplete ? "" : openAlexNarrative(chartSeries, openalex.oa_share);
-  const metricNote = assessment.incomplete
-    ? "Total del registro enlazado en OpenAlex; no representa de forma suficiente la producción reciente."
+  const historicalReference = assessment.incomplete || assessment.historicalOnly;
+  const metricNote = historicalReference
+    ? "Referencia histórica del registro enlazado; no se utiliza para evaluar la actividad reciente."
     : "Total atribuido por OpenAlex";
-  const citationNote = assessment.incomplete
-    ? "Conteo acumulado del registro enlazado; debe leerse como referencia histórica."
+  const citationNote = historicalReference
+    ? "Referencia histórica del registro enlazado; no se utiliza para evaluar la actividad reciente."
     : "Conteo acumulado en OpenAlex";
-  const indexNote = assessment.incomplete
-    ? "Indicador del registro enlazado; no se usa para evaluar la situación reciente."
+  const indexNote = historicalReference
+    ? "Referencia histórica del registro enlazado; no se utiliza para evaluar la situación reciente."
     : "Indicador calculado por OpenAlex";
   const oaNote = assessment.incomplete
-    ? "Proporción calculada sobre la serie incompleta recuperada."
-    : "Participación en la serie utilizada";
+    ? "Proporción calculada sobre la serie incompleta; no se utiliza en la evaluación reciente."
+    : assessment.historicalOnly
+      ? "Proporción calculada sobre la serie histórica recuperada; no se utiliza en la evaluación actual."
+      : "Participación en la serie utilizada";
 
   const charts = assessment.incomplete
     ? `<details class="openalex-history-details"><summary>Ver serie histórica incompleta recuperada de OpenAlex</summary><p>Estos datos se conservan para trazabilidad, pero no se utilizan para evaluar la tendencia actual de la revista.</p><div class="charts-grid openalex-charts">${chartBlock("Producción histórica registrada en OpenAlex", production, "works_count", "openalex", "documentos", { currentYear: new Date().getFullYear() })}${chartBlock("Citas acumuladas de documentos publicados por año en OpenAlex", production, "cited_by_count", "openalex-citations", "citas", { currentYear: new Date().getFullYear(), contextNote: citationsContextNote })}</div></details>`
@@ -1913,6 +2235,7 @@ function openAlexSectionHtml(openalex, journal, detail) {
       ${narrative}
       ${charts}
       ${quality}
+      ${assessment.incomplete && Object.values(openalex.top || {}).some(items => Array.isArray(items) && items.length) ? `<p class="chart-context-note">Descriptores obtenidos del registro incompleto enlazado en OpenAlex. Pueden no representar de forma exhaustiva la actividad de la revista.</p>` : ""}
       ${openAlexExplorerHtml(openalex.top || {})}
       <div class="openalex-source-note">
         <span><strong>Fuente:</strong> ${escapeHtml(source.display_name || "OpenAlex")}${source.host_organization_name ? ` · ${escapeHtml(source.host_organization_name)}` : ""}</span>
@@ -1953,6 +2276,15 @@ function openAlexCoverageAssessment(openalex, journal, detail) {
   const strongMismatch = activeElsewhere && reference && reference.value >= 20
     && (!openAlexAtReference || Number(openAlexAtReference.works_count) < reference.value * 0.25);
   const incomplete = Boolean(staleRecentCoverage || strongMismatch);
+  const historicalOnly = Boolean(
+    !activeElsewhere
+    && lastPositive
+    && Number(lastPositive.year) < lastCompleteYear
+    && (
+      sourceCoverageEndedBeforeCurrentPeriod(journal, detail, "scimago")
+      || sourceCoverageEndedBeforeCurrentPeriod(journal, detail, "incites")
+    )
+  );
 
   const reasons = [];
   if (staleRecentCoverage) {
@@ -1967,10 +2299,13 @@ function openAlexCoverageAssessment(openalex, journal, detail) {
 
   const explanation = incomplete
     ? `El registro enlazado no representa de forma suficiente la actividad reciente de la revista: ${reasons.join("; ")}. Puede existir fragmentación, desactualización o una asignación incompleta de publicaciones en OpenAlex. Por ello, la serie se conserva solo como referencia histórica y no se utiliza para calcular tendencias ni alertas.`
-    : "La serie reciente de OpenAlex presenta continuidad suficiente para una lectura descriptiva complementaria.";
+    : historicalOnly
+      ? "La serie de OpenAlex se conserva como información histórica descriptiva y no se utiliza para establecer el comportamiento actual de la revista."
+      : "La serie reciente de OpenAlex presenta continuidad suficiente para una lectura descriptiva complementaria.";
 
   return {
     incomplete,
+    historicalOnly,
     activeElsewhere,
     lastPositiveYear: lastPositive?.year || null,
     referenceYear: reference?.year || null,
@@ -1996,14 +2331,26 @@ function openAlexComplementaryEvaluationHtml(openalex, assessment = { incomplete
   const series = sourceSeriesValues(openalex.production_by_year, "works_count");
   const currentYearPresent = series.some(item => Number(item.year) === currentYear);
   const latestComplete = latestCompleteSourceValue(openalex.production_by_year, "works_count", currentYear - 1);
-  const baseline = series.filter(item => Number(item.year) >= currentYear - 6 && Number(item.year) <= currentYear - 2);
+  const baseline = latestComplete
+    ? consecutiveSourceWindow(openalex.production_by_year, "works_count", Number(latestComplete.year) - 1, 5)
+    : [];
   const baselineMedian = median(baseline.map(item => Number(item.works_count)));
   let productionMetric;
   if (assessment.incomplete) {
-    productionMetric = { label: "Producción OpenAlex", value: "Cobertura reciente incompleta", note: "La serie recuperada no representa de forma suficiente la actividad actual; no se calcula crecimiento ni disminución.", tone: "incomplete" };
-  } else if (latestComplete && baseline.length >= 3 && baselineMedian >= 20) {
+    productionMetric = { label: "Producción OpenAlex", value: "Cobertura reciente incompleta", note: "No se utiliza para calcular crecimiento ni disminución en el periodo actual.", tone: "incomplete" };
+  } else if (assessment.historicalOnly && latestComplete) {
+    const comparison = baseline.length === 5 && baselineMedian >= 20
+      ? ` El valor equivale a ${numberFormat(Number(latestComplete.works_count) / baselineMedian)} veces la mediana ${baseline[0].year}–${baseline.at(-1).year} (${integerFormat(baselineMedian)}).`
+      : "";
+    productionMetric = { label: `Producción histórica OpenAlex ${latestComplete.year}`, value: `${integerFormat(latestComplete.works_count)} documentos`, note: `Último año con producción recuperada en la serie histórica.${comparison} No se interpreta como una señal del periodo actual.`, tone: "available" };
+  } else if (latestComplete && baseline.length === 5 && baselineMedian >= 20) {
     const ratio = Number(latestComplete.works_count) / baselineMedian;
-    productionMetric = { label: `Producción OpenAlex ${latestComplete.year}`, value: `${numberFormat(ratio)} veces`, note: `${latestComplete.year}: ${integerFormat(latestComplete.works_count)} · mediana ${baseline[0].year}–${baseline.at(-1).year}: ${integerFormat(baselineMedian)}. Comparación descriptiva; aún no modifica la categoría pública.`, tone: "available" };
+    productionMetric = {
+      label: `Producción OpenAlex ${latestComplete.year}`,
+      value: `${integerFormat(latestComplete.works_count)} documentos`,
+      note: `El valor equivale a ${numberFormat(ratio)} veces la mediana ${baseline[0].year}–${baseline.at(-1).year} (${integerFormat(baselineMedian)}). Comparación descriptiva; aún no modifica la categoría pública.`,
+      tone: "available"
+    };
   } else if (series.length) {
     const range = `${series[0].year}–${series.at(-1).year}`;
     productionMetric = { label: "Producción OpenAlex", value: "Información insuficiente para evaluar", note: `Existe una serie ${range}, pero no cumple los mínimos de años o volumen para la comparación ${currentYear - 1}.`, tone: "limited" };
@@ -2017,30 +2364,37 @@ function openAlexComplementaryEvaluationHtml(openalex, assessment = { incomplete
     ["instituciones", openalex.top?.institutions]
   ].filter(([, items]) => Array.isArray(items) && items.length);
   const metadataMetric = dimensions.length
-    ? { label: "Metadatos enriquecidos", value: `${dimensions.length} de 3 dimensiones`, note: `Disponibles: ${dimensions.map(([name]) => name).join(", ")}.`, tone: "available" }
-    : { label: "Metadatos enriquecidos", value: "Enriquecimiento pendiente", note: "El cruce básico está disponible, pero temas, países e instituciones aún no se han completado para esta revista.", tone: "limited" };
+    ? { label: "Dimensiones descriptivas recuperadas", value: dimensions.length === 1 ? "1 dimensión disponible" : `${dimensions.length} dimensiones disponibles`, note: `Disponibles: ${dimensions.map(([name]) => name).join(", ")}.`, tone: "available" }
+    : { label: "Dimensiones descriptivas recuperadas", value: "Enriquecimiento pendiente", note: "El cruce básico está disponible, pero temas, países e instituciones aún no se han completado para esta revista.", tone: "limited" };
 
   const stableStart = openalex.stable_series_start || series[0]?.year;
   const firstSeriesYear = Number(series[0]?.year || 0);
   const lastSeriesYear = Number(series.at(-1)?.year || 0);
   const lastCompleteYear = currentYear - 1;
+  const completeYears = completeYearCount(openalex.production_by_year, currentYear);
   const temporalNote = lastSeriesYear && lastSeriesYear < lastCompleteYear
     ? `OpenAlex registra información entre ${firstSeriesYear || stableStart} y ${lastSeriesYear}. Como no dispone de datos para ${lastSeriesYear + 1}–${lastCompleteYear}, la serie no se utiliza para evaluar una tendencia actual.`
-    : `${stableStart ? `Serie sostenida desde ${stableStart}. ` : ""}${currentYearPresent ? `El año ${currentYear} se muestra como dato en curso y no se usa para comparar años completos.` : "La serie dispone de información hasta el último año completo."}`;
+    : currentYearPresent
+      ? `Se identificaron ${completeYears} ${completeYears === 1 ? "año completo" : "años completos"} con datos. El año ${currentYear} se muestra como dato en curso y no se usa para comparar años completos.`
+      : `Se identificaron ${completeYears} ${completeYears === 1 ? "año completo" : "años completos"} con datos${lastSeriesYear ? ` hasta ${lastSeriesYear}` : ""}.`;
   const seriesMetric = assessment.incomplete
-    ? { label: "Uso de la serie OpenAlex", value: "Solo referencia histórica", note: "La trayectoria se conserva para trazabilidad, pero no interviene en la evaluación reciente.", tone: "incomplete" }
-    : series.length
-      ? { label: "Cobertura temporal OpenAlex", value: `${series.length} años con registros`, note: temporalNote, tone: "available" }
-      : { label: "Cobertura temporal OpenAlex", value: "Dato no reportado", note: "No se identificó una secuencia anual de publicaciones.", tone: "missing" };
+    ? { label: "Uso de la serie OpenAlex", value: "Solo referencia histórica", note: "No interviene en la evaluación reciente.", tone: "incomplete" }
+    : assessment.historicalOnly && series.length
+      ? { label: "Cobertura histórica OpenAlex", value: `Registros entre ${firstSeriesYear || stableStart} y ${lastSeriesYear}`, note: "La serie permite describir el periodo recuperado, pero no evaluar una tendencia actual.", tone: "available" }
+      : series.length
+        ? { label: "Cobertura temporal OpenAlex", value: `Registros entre ${firstSeriesYear || stableStart} y ${lastSeriesYear}`, note: temporalNote, tone: "available" }
+        : { label: "Cobertura temporal OpenAlex", value: "Dato no reportado", note: "No se identificó una secuencia anual de publicaciones.", tone: "missing" };
 
   const retractions = Array.isArray(openalex.retracted_works) ? openalex.retracted_works : [];
   const retractionMetric = retractions.length
     ? { label: "Obras marcadas como retractadas", value: integerFormat(retractions.length), note: "Son registros de detección que requieren verificación con la fuente editorial o una base especializada.", tone: "warning" }
-    : { label: "Retracciones en OpenAlex", value: "Consulta exhaustiva pendiente", note: "La carga básica actual no consulta de forma exhaustiva todas las obras retractadas; no debe interpretarse como cero retractaciones.", tone: "pending" };
+    : { label: "Retracciones en OpenAlex", value: "Consulta exhaustiva pendiente", note: "Este estado se refiere únicamente a la consulta mediante OpenAlex. No invalida retractaciones u otros eventos localizados en Crossref, Retraction Watch o fuentes editoriales, y no debe interpretarse como cero retractaciones.", tone: "pending" };
 
   const notice = assessment.incomplete
     ? "Cobertura reciente incompleta"
-    : currentYearPresent ? `Año ${currentYear} en curso` : "";
+    : assessment.historicalOnly
+      ? "Serie histórica disponible"
+      : currentYearPresent ? `Año ${currentYear} en curso` : "";
   const metrics = [productionMetric, seriesMetric, metadataMetric, retractionMetric];
   return `<div class="openalex-evaluation">
     <div class="openalex-evaluation-heading"><div><span>Evaluación complementaria inicial</span><strong>Indicadores descriptivos de OpenAlex</strong><small>Estos indicadores son complementarios y no modifican por sí solos el resultado cuantitativo.</small></div>${notice ? `<em class="openalex-heading-notice">${escapeHtml(notice)}</em>` : ""}</div>
@@ -2062,19 +2416,24 @@ function openAlexNarrative(series, oaShare) {
   if (!complete.length) return "";
 
   const peak = complete.reduce((best, item) => Number(item.works_count) > Number(best.works_count) ? item : best, complete[0]);
-  const recent = complete.slice(-5);
-  const previous = complete.slice(-10, -5);
-  const recentAverage = recent.reduce((sum, item) => sum + Number(item.works_count), 0) / recent.length;
-  const previousAverage = previous.length ? previous.reduce((sum, item) => sum + Number(item.works_count), 0) / previous.length : null;
+  const lastYear = Number(complete.at(-1).year);
+  const recent = consecutiveSourceWindow(complete, "works_count", lastYear, 5);
+  const previous = consecutiveSourceWindow(complete, "works_count", lastYear - 5, 5);
   let trend = "";
-  if (previousAverage && previousAverage > 0) {
-    const change = ((recentAverage - previousAverage) / previousAverage) * 100;
-    const direction = change > 5 ? "un aumento" : change < -5 ? "una disminución" : "una trayectoria estable";
-    trend = ` En los cinco años completos más recientes, el promedio anual fue de ${integerFormat(Math.round(recentAverage))} documentos, frente a ${integerFormat(Math.round(previousAverage))} en los cinco años anteriores, lo que representa ${direction} (${change >= 0 ? "+" : ""}${change.toFixed(1)} %).`;
+  let comparisonLimit = "";
+  if (recent.length === 5 && previous.length === 5) {
+    const recentAverage = recent.reduce((sum, item) => sum + Number(item.works_count), 0) / 5;
+    const previousAverage = previous.reduce((sum, item) => sum + Number(item.works_count), 0) / 5;
+    if (previousAverage > 0) {
+      const change = ((recentAverage - previousAverage) / previousAverage) * 100;
+      const direction = change > 5 ? "un aumento" : change < -5 ? "una disminución" : "una trayectoria estable";
+      trend = ` En los cinco años completos más recientes, el promedio anual fue de ${integerFormat(Math.round(recentAverage))} documentos, frente a ${integerFormat(Math.round(previousAverage))} en los cinco años completos anteriores, lo que representa ${direction} (${change >= 0 ? "+" : ""}${change.toFixed(1)} %).`;
+    }
+  } else if (complete.length >= 5) {
+    comparisonLimit = " No se dispone de dos periodos consecutivos de cinco años completos comparables, por lo que no se calcula una variación estructural entre quinquenios.";
   }
   const oa = oaShare == null ? "" : ` La proporción de producción en acceso abierto registrada es de ${escapeHtml(String(oaShare))} %.`;
   const firstYear = Number(complete[0].year);
-  const lastYear = Number(complete.at(-1).year);
   const lastCompleteYear = currentYear - 1;
   const historical = lastYear < lastCompleteYear;
   const heading = historical
@@ -2083,7 +2442,7 @@ function openAlexNarrative(series, oaShare) {
   const limitation = historical
     ? " Esta trayectoria es histórica y no permite establecer el comportamiento actual de la revista."
     : "";
-  return `<div class="openalex-narrative"><strong>${escapeHtml(heading)}</strong><p>La mayor producción anual del periodo mostrado se registró en ${escapeHtml(String(peak.year))}, con ${integerFormat(peak.works_count)} documentos.${trend}${oa} Las citas de los años más recientes deben interpretarse considerando su menor tiempo de acumulación.${limitation}</p></div>`;
+  return `<div class="openalex-narrative"><strong>${escapeHtml(heading)}</strong><p>La mayor producción anual del periodo mostrado se registró en ${escapeHtml(String(peak.year))}, con ${integerFormat(peak.works_count)} documentos.${trend}${comparisonLimit}${oa} Las citas de los años más recientes deben interpretarse considerando su menor tiempo de acumulación.${limitation}</p></div>`;
 }
 
 function openAlexQualityHtml(flags) {
@@ -2169,7 +2528,7 @@ function automatedQualitativeSectionHtml(complementary, detail) {
       <div class="automated-narrative high">
         <h3>${escapeHtml(automatedPrioritySentence(stats))}</h3>
         <p>${escapeHtml(automatedEvidenceExplanation(stats))}</p>
-        <p class="automated-caveat">La información no es concluyente a favor ni en contra de toda la revista. Su finalidad es aportar contexto verificable para una decisión editorial o académica mejor informada.</p>
+        <p class="automated-caveat">Estos eventos no permiten, por sí solos, concluir sobre la integridad global de la revista. Su finalidad es aportar contexto verificable para una decisión editorial o académica mejor informada.</p>
       </div>
       <div class="automated-findings">${visible.map(automatedFindingCardHtml).join("")}${extra.length ? `<details class="automated-more"><summary>Ver ${extra.length} hallazgo(s) adicional(es)</summary><div>${extra.map(automatedFindingCardHtml).join("")}</div></details>` : ""}</div>`;
   }
@@ -2193,72 +2552,53 @@ function automatedEvidenceExplanation(stats) {
 
 function collectAutomatedFindings(complementary, detail) {
   if (!complementary) return [];
-  const findings = [];
-  const seenDois = new Set();
-  const crossrefEvents = (complementary.crossref?.events || []).filter(item => item.severity === "high_signal");
-
-  crossrefEvents.forEach(event => {
-    const doi = normalizeDoi(event.work_doi || event.notice_doi);
-    if (doi) seenDois.add(doi);
-    findings.push({
-      tone: "high",
-      type: editorialEventLabel(event.event_type),
-      title: event.notice_title || editorialEventLabel(event.event_type),
-      date: event.notice_date || "",
-      source: event.metadata_source === "retraction-watch" ? "Retraction Watch / Crossref" : "Crossref",
-      url: safeDoiUrl(event.notice_url || event.notice_doi),
-      detail: event.work_doi ? `Registro asociado: ${event.work_doi}` : ""
-    });
-  });
-
-  (complementary.openalex?.retracted_works || []).forEach(item => {
-    const doi = normalizeDoi(item.doi);
-    if (doi && seenDois.has(doi)) return;
-    if (doi) seenDois.add(doi);
-    findings.push({
-      tone: "high",
-      type: "Obra marcada como retractada",
-      title: item.title || "Obra retractada",
-      date: item.year ? String(item.year) : "",
-      source: "OpenAlex",
-      url: safeDoiUrl(item.doi),
-      detail: item.cited_by_count != null ? `${integerFormat(item.cited_by_count)} citas registradas en OpenAlex` : ""
-    });
-  });
-
-  return findings;
+  return normalizedAutomatedEditorialEvents(complementary).map(event => ({
+    tone: "high",
+    type: editorialEventLabel(event.type),
+    title: cleanEditorialDisplayTitle(event.title) || `${editorialEventLabel(event.type)} documentada`,
+    date: event.date || "",
+    source: event.source || "Fuente externa",
+    url: event.url || "",
+    workDoi: event.workDoi || "",
+    noticeDoi: event.noticeDoi || "",
+    reason: event.reason || ""
+  }));
 }
 
 function automatedFindingCardHtml(finding) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(finding.date || "")) ? formatPublicDate(finding.date) : finding.date;
+  const reason = String(finding.reason || "").replace(/\s+/g, " ").trim();
   return `<article class="automated-finding ${escapeHtml(finding.tone || "informational")}">
     <div class="finding-type">${escapeHtml(finding.type || "Hallazgo")}</div>
     <h3>${escapeHtml(finding.title || "Sin título")}</h3>
     <dl>
-      ${finding.date ? `<div><dt>Fecha</dt><dd>${escapeHtml(finding.date)}</dd></div>` : ""}
+      ${date ? `<div><dt>Fecha del aviso</dt><dd>${escapeHtml(date)}</dd></div>` : ""}
       <div><dt>Fuente</dt><dd>${escapeHtml(finding.source || "Fuente no especificada")}</dd></div>
-      ${finding.detail ? `<div><dt>Detalle</dt><dd>${escapeHtml(finding.detail)}</dd></div>` : ""}
+      ${finding.workDoi ? `<div><dt>DOI del artículo</dt><dd>${escapeHtml(finding.workDoi)}</dd></div>` : ""}
+      ${finding.noticeDoi ? `<div><dt>DOI del aviso</dt><dd>${escapeHtml(finding.noticeDoi)}</dd></div>` : ""}
+      ${reason ? `<div><dt>Motivo comunicado</dt><dd>${escapeHtml(reason)}</dd></div>` : ""}
     </dl>
     ${finding.url ? `<a class="finding-link" href="${escapeHtml(finding.url)}" target="_blank" rel="noopener">Ver fuente</a>` : ""}
   </article>`;
 }
-
 function normalizeDoi(value) {
   return String(value || "").toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "").trim();
 }
 
 function editorialEventLabel(value) {
+  const normalized = String(value || "").toLowerCase().replace(/[ -]+/g, "_");
   return ({
     retraction: "Retractación",
     expression_of_concern: "Expresión de preocupación",
     withdrawal: "Retiro",
+    withdrawn: "Retiro",
     removal: "Remoción",
     correction: "Corrección",
     erratum: "Errata",
     corrigendum: "Corrigenda",
     addendum: "Adenda"
-  })[value] || value || "Evento editorial";
+  })[normalized] || value || "Evento editorial";
 }
-
 function webCategoryLabel(value) {
   return ({
     ethics: "ética editorial",
