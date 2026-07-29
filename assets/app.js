@@ -1050,10 +1050,10 @@ function integratedObservedSummary(journal, detail, complementary, autoStats, qu
   else if (quantStatus === "Moderate alert") parts.push("La evaluación cuantitativa presenta una alerta moderada.");
   else if (quantStatus === "Limited data") parts.push("La evaluación cuantitativa es limitada por la disponibilidad de datos.");
   else parts.push("La evaluación cuantitativa no está disponible.");
-  parts.push("La revisión cualitativa humana dio como resultado «Observada».");
   if (!complementary) parts.push("La revisión cualitativa automatizada no fue ejecutada.");
   else if (autoStats.total > 0) parts.push(`${automatedPrioritySentence(autoStats)}.`);
   else parts.push("Las consultas automatizadas ejecutadas no registraron hallazgos adicionales.");
+  parts.push("La revisión cualitativa humana dio como resultado «Observada».");
   return parts.join(" ");
 }
 
@@ -1085,13 +1085,13 @@ function summarySignalsHtml(complementary, autoStats, quantStatus, humanReview, 
   const items = [];
   const quantText = journal && detail ? publicQuantitativeLabel(journal, detail) : quantLabel(quantStatus);
   items.push(`<span><strong>Evaluación cuantitativa:</strong> ${escapeHtml(quantText)}</span>`);
+  if (!complementary) items.push("<span><strong>Revisión automatizada:</strong> No ejecutada</span>");
+  else if (autoStats.total > 0) items.push(`<span><strong>Revisión automatizada:</strong> ${escapeHtml(automatedPrioritySentence(autoStats))}</span>`);
+  else items.push("<span><strong>Revisión automatizada:</strong> Sin hallazgos en las consultas ejecutadas</span>");
   const humanStatus = normalizedHumanReviewStatus(humanReview);
   const humanResult = normalizedHumanReviewResult(humanReview);
   const humanLabel = humanStatus === "Culminada" && humanResult ? humanResult : humanStatus;
   items.push(`<span><strong>Revisión humana:</strong> ${escapeHtml(humanLabel)}</span>`);
-  if (!complementary) items.push("<span><strong>Revisión automatizada:</strong> No ejecutada</span>");
-  else if (autoStats.total > 0) items.push(`<span><strong>Revisión automatizada:</strong> ${escapeHtml(automatedPrioritySentence(autoStats))}</span>`);
-  else items.push("<span><strong>Revisión automatizada:</strong> Sin hallazgos en las consultas ejecutadas</span>");
   return `<div class="summary-signal-list integrated">${items.join("")}</div>`;
 }
 
