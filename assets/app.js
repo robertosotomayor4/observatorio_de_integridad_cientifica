@@ -579,6 +579,13 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
 
       ${openAlexSectionHtml(complementary?.openalex, journal, detail)}
 
+      ${automatedQualitativeSectionHtml(complementary, detail)}
+
+      <aside class="interpretation-note">
+        <strong>Interpretación responsable</strong>
+        <p>La ausencia de señales cuantitativas no garantiza integridad. Una señal cuantitativa o un hallazgo cualitativo no demuestra por sí solo una mala práctica. El resultado debe interpretarse junto con los hechos oficiales, el alcance de los datos y las evidencias documentadas.</p>
+      </aside>
+
       <section class="journal-section qualitative-human-section">
         <div class="section-heading">
           <div><p class="section-kicker">Revisión especializada</p><h2>Evaluación cualitativa humana</h2></div>
@@ -586,13 +593,6 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
         </div>
         ${qualitativeHtml(humanReview)}
       </section>
-
-      ${automatedQualitativeSectionHtml(complementary, detail)}
-
-      <aside class="interpretation-note">
-        <strong>Interpretación responsable</strong>
-        <p>La ausencia de señales cuantitativas no garantiza integridad. Una señal cuantitativa o un hallazgo cualitativo no demuestra por sí solo una mala práctica. El resultado debe interpretarse junto con los hechos oficiales, el alcance de los datos y las evidencias documentadas.</p>
-      </aside>
 
       <div class="sheet-actions">
         <button type="button" class="secondary-button" data-copy-journal="${escapeHtml(journal.journal_id)}">Copiar enlace de esta ficha</button>
@@ -800,8 +800,12 @@ function scimagoImpactReadingHtml(journal, detail) {
   const latest = usable.at(-1);
   const peak = usable.reduce((best, item) => Number(item.sjr) > Number(best.sjr) ? item : best, usable[0]);
   const best = bestQuartile(usable);
+  const bestYears = quartileYears(usable, best);
   const ended = sourceCoverageEndedBeforeCurrentPeriod(journal, detail, "scimago");
-  let text = `En la serie disponible, el SJR osciló entre ${sjrNumberFormat(Math.min(...usable.map(item => Number(item.sjr))))} y ${sjrNumberFormat(peak.sjr)}. El mejor cuartil alcanzado fue ${best} en ${peak.year}.`;
+  let text = `En la serie disponible, el SJR osciló entre ${sjrNumberFormat(Math.min(...usable.map(item => Number(item.sjr))))} y ${sjrNumberFormat(peak.sjr)}. El valor SJR más alto fue ${sjrNumberFormat(peak.sjr)} en ${peak.year}.`;
+  text += best === "No reportado"
+    ? " No se dispone de un cuartil válido para la serie."
+    : ` El mejor cuartil alcanzado fue ${best}${bestYears.length ? ` en ${joinSpanish(bestYears.map(String))}` : ""}.`;
   text += ended
     ? ` El último SJR correspondiente al periodo de cobertura fue ${sjrNumberFormat(latest.sjr)} (${latest.quartile || "cuartil no reportado"}) en ${latest.year}.`
     : ` El valor más reciente es ${sjrNumberFormat(latest.sjr)} (${latest.quartile || "cuartil no reportado"}) en ${latest.year}.`;
@@ -1593,7 +1597,7 @@ function scimagoPersistenceMetric(journal, detail) {
     }
     return { label: "Persistencia de la producción", value: "Dato no disponible", note: "No se dispone de una serie anual SCImago vinculada a esta revista.", tone: "missing" };
   }
-  if (years >= 2 || status === "Persistent growth") return { label: "Persistencia de la producción", value: `${years || 2} años`, note: "El crecimiento atípico se repitió en más de un año de la ventana evaluada.", tone: years >= 3 ? "high" : "moderate" };
+  if (years >= 2 || status === "Persistent growth") return { label: "Persistencia del nivel de producción", value: `${years || 2} años`, note: "Se observó un nivel de producción inusualmente elevado respecto de la trayectoria histórica en más de un año de la ventana evaluada.", tone: years >= 3 ? "high" : "moderate" };
   if (years === 1 || status === "Single-year signal") {
     const candidate = inferSingleYearProductionSignal(journal, detail);
     const sustained = sustainedProductionLevelAfterJump(journal, detail, candidate);
@@ -1623,6 +1627,15 @@ function bestQuartile(series) {
   const quartiles = (series || []).map(item => String(item.quartile || "").toUpperCase()).filter(value => /^Q[1-4]$/.test(value));
   if (!quartiles.length) return "No reportado";
   return quartiles.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))[0];
+}
+
+function quartileYears(series, quartile) {
+  if (!/^Q[1-4]$/.test(String(quartile || "").toUpperCase())) return [];
+  return [...new Set((series || [])
+    .filter(item => String(item.quartile || "").toUpperCase() === String(quartile).toUpperCase())
+    .map(item => Number(item.year))
+    .filter(Number.isFinite))]
+    .sort((a, b) => a - b);
 }
 
 function scimagoSjrMetric(journal, detail) {
@@ -1864,8 +1877,8 @@ function timelineHtml(events) {
       <div class="timeline-event ${sourceClass} ${adverse ? "adverse" : ""}">
         <div class="timeline-marker"></div>
         <div class="timeline-content">
-          <span class="timeline-date">${escapeHtml(event.event_date || event.event_year || "Fecha no disponible")}</span>
-          <h3>${escapeHtml(source)} · ${escapeHtml(eventLabel(eventType))}</h3>
+          <span class="timeline-date">${escapeHtml(formatEventDate(event))}</span>
+          <h3>${escapeHtml(source)} · ${escapeHtml(timelineEventLabel(event, ordered))}</h3>
           ${event.title ? `<p class="timeline-title">${escapeHtml(event.title)}</p>` : ""}
           ${description ? `<p>${escapeHtml(description)}${event.idx ? ` · Índice: ${escapeHtml(event.idx)}` : ""}</p>` : ""}
         </div>
@@ -1874,7 +1887,57 @@ function timelineHtml(events) {
 }
 
 function eventValue(event) {
-  return Number(String(event.event_date || event.event_year || 0).replaceAll("-", "").slice(0, 8)) || 0;
+  const raw = String(event.event_date || event.event_year || "").trim();
+  if (!raw) return 0;
+  const iso = raw.match(/^((?:19|20)\d{2})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (iso) return Number(`${iso[1]}${iso[2].padStart(2, "0")}${iso[3].padStart(2, "0")}`);
+  const named = raw.match(/^(\d{1,2})[-/\s]([A-Za-zÁÉÍÓÚáéíóúñÑ]+)[-/\s]((?:19|20)\d{2})$/);
+  if (named) {
+    const month = monthNumber(named[2]);
+    if (month) return Number(`${named[3]}${String(month).padStart(2, "0")}${named[1].padStart(2, "0")}`);
+  }
+  const year = raw.match(/(?:19|20)\d{2}/);
+  return year ? Number(`${year[0]}0000`) : 0;
+}
+
+function monthNumber(value) {
+  const normalized = String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const months = {
+    january: 1, enero: 1, february: 2, febrero: 2, march: 3, marzo: 3,
+    april: 4, abril: 4, may: 5, mayo: 5, june: 6, junio: 6,
+    july: 7, julio: 7, august: 8, agosto: 8, september: 9, septiembre: 9,
+    october: 10, octubre: 10, november: 11, noviembre: 11, december: 12, diciembre: 12
+  };
+  return months[normalized] || 0;
+}
+
+function formatEventDate(event) {
+  const raw = String(event.event_date || event.event_year || "").trim();
+  if (!raw) return "Fecha no disponible";
+  const value = eventValue(event);
+  if (!value || value % 10000 === 0) return raw.match(/(?:19|20)\d{2}/)?.[0] || raw;
+  const year = Math.floor(value / 10000);
+  const month = Math.floor((value % 10000) / 100);
+  const day = value % 100;
+  return new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+function timelineEventLabel(event, orderedEvents) {
+  const type = event.event_type_normalized || event.event_type;
+  if (type !== "Added") return eventLabel(type);
+  const source = String(event.source || "").toLowerCase();
+  if (!source.includes("doaj")) return eventLabel(type);
+  const currentValue = eventValue(event);
+  const hasPriorWithdrawal = orderedEvents.some(candidate => {
+    const candidateSource = String(candidate.source || "").toLowerCase();
+    const candidateType = candidate.event_type_normalized || candidate.event_type;
+    return candidate !== event
+      && candidateSource.includes("doaj")
+      && ["Withdrawn", "Discontinuation"].includes(candidateType)
+      && eventValue(candidate) < currentValue;
+  });
+  return hasPriorWithdrawal ? "Reincorporación" : "Alta";
 }
 
 function eventLabel(value) {
