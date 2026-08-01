@@ -41,34 +41,34 @@ def compact_openalex(record: dict[str, Any]) -> dict[str, Any]:
         if flag.get("code") == "isolated_early_records" and flag.get("stable_series_start"):
             stable_start = int(flag["stable_series_start"])
             break
-
     filtered = []
     for item in production:
         year = item.get("year")
         if stable_start and isinstance(year, int) and year < stable_start:
             continue
-        filtered.append({
-            "year": year,
-            "works_count": item.get("works_count", 0),
-            "cited_by_count": item.get("cited_by_count", 0),
-            "oa_works_count": item.get("oa_works_count", 0),
-        })
-    filtered.sort(key=lambda x: int(x.get("year") or 0))
-
-    total_works = sum(int(x.get("works_count") or 0) for x in filtered)
-    total_oa = sum(int(x.get("oa_works_count") or 0) for x in filtered)
+        filtered.append(
+            {
+                "year": year,
+                "works_count": item.get("works_count", 0),
+                "cited_by_count": item.get("cited_by_count", 0),
+                "oa_works_count": item.get("oa_works_count", 0),
+            }
+        )
+    filtered.sort(key=lambda item: int(item.get("year") or 0))
+    total_works = sum(int(item.get("works_count") or 0) for item in filtered)
+    total_oa = sum(int(item.get("oa_works_count") or 0) for item in filtered)
     oa_share = round((total_oa / total_works) * 100, 1) if total_works else None
-
     top = record.get("top") or {}
     retracted = []
     for item in record.get("retracted_works") or []:
-        retracted.append({
-            "title": item.get("display_name") or "Obra marcada como retractada",
-            "doi": item.get("doi") or "",
-            "year": item.get("publication_year"),
-            "cited_by_count": item.get("cited_by_count", 0),
-        })
-
+        retracted.append(
+            {
+                "title": item.get("display_name") or "Obra marcada como retractada",
+                "doi": item.get("doi") or "",
+                "year": item.get("publication_year"),
+                "cited_by_count": item.get("cited_by_count", 0),
+            }
+        )
     return {
         "status": record.get("status"),
         "match_status": match.get("match_status"),
@@ -112,23 +112,33 @@ def compact_openalex(record: dict[str, Any]) -> dict[str, Any]:
 def compact_crossref(record: dict[str, Any]) -> dict[str, Any]:
     events = []
     for event in record.get("events") or []:
-        events.append({
-            "event_type": event.get("event_type") or "",
-            "severity": event.get("severity") or "",
-            "notice_doi": event.get("notice_doi") or "",
-            "notice_title": event.get("notice_title") or "",
-            "notice_url": event.get("notice_url") or "",
-            "notice_date": event.get("notice_date") or "",
-            "work_doi": event.get("work_doi") or "",
-            "work_title": event.get("work_title") or "",
-            "reason_summary": event.get("reason_summary") or "",
-            "metadata_source": event.get("metadata_source") or "",
-            "record_id": event.get("record_id"),
-            "evidence_roles": event.get("evidence_roles") or [],
-            "review_status": event.get("review_status") or "pending_human_review",
-        })
+        events.append(
+            {
+                "event_id": event.get("event_id") or "",
+                "event_type": event.get("event_type") or "",
+                "severity": event.get("severity") or "",
+                "priority_level": event.get("priority_level") or "",
+                "notice_doi": event.get("notice_doi") or "",
+                "notice_title": event.get("notice_title") or "",
+                "notice_url": event.get("notice_url") or "",
+                "notice_date": event.get("notice_date") or "",
+                "work_doi": event.get("work_doi") or "",
+                "work_title": event.get("work_title") or "",
+                "reason_summary": event.get("reason_summary") or "",
+                "metadata_source": event.get("metadata_source") or "",
+                "metadata_sources": event.get("metadata_sources") or [],
+                "record_id": event.get("record_id"),
+                "evidence_roles": event.get("evidence_roles") or [],
+                "review_status": event.get("review_status") or "not_prioritized",
+                "orientation_basis": event.get("orientation_basis") or "",
+                "alternate_notices": event.get("alternate_notices") or [],
+            }
+        )
     return {
-        "status": record.get("status"),
+        "status": record.get("query_status") or record.get("status"),
+        "query_status": record.get("query_status") or record.get("status"),
+        "query_log": record.get("query_log") or [],
+        "query_errors": record.get("query_errors") or [],
         "event_counts": record.get("event_counts") or {},
         "high_signal_count": record.get("high_signal_count", 0),
         "informational_count": record.get("informational_count", 0),
@@ -142,11 +152,13 @@ def compact_web(record: dict[str, Any]) -> dict[str, Any]:
         if not page.get("usable"):
             continue
         categories = sorted((page.get("categories_found") or {}).keys())
-        pages.append({
-            "url": page.get("url") or "",
-            "title": page.get("title") or "Página editorial",
-            "categories": categories,
-        })
+        pages.append(
+            {
+                "url": page.get("url") or "",
+                "title": page.get("title") or "Página editorial",
+                "categories": categories,
+            }
+        )
     return {
         "status": record.get("status"),
         "homepage_url": record.get("homepage_url") or "",
@@ -159,30 +171,30 @@ def main() -> None:
     oa = load(OA_PATH)
     cr = load(CR_PATH)
     web = load(WEB_PATH)
-
     records: dict[str, dict[str, Any]] = {}
     for item in oa.get("records", []):
-        jid = item.get("journal_id")
-        if jid:
-            records.setdefault(jid, {})["openalex"] = compact_openalex(item)
+        journal_id = item.get("journal_id")
+        if journal_id:
+            records.setdefault(journal_id, {})["openalex"] = compact_openalex(item)
     for item in cr.get("records", []):
-        jid = item.get("journal_id")
-        if jid:
-            records.setdefault(jid, {})["crossref"] = compact_crossref(item)
+        journal_id = item.get("journal_id")
+        if journal_id:
+            records.setdefault(journal_id, {})["crossref"] = compact_crossref(item)
     for item in web.get("records", []):
-        jid = item.get("journal_id")
-        if jid:
-            records.setdefault(jid, {})["web"] = compact_web(item)
-
+        journal_id = item.get("journal_id")
+        if journal_id:
+            records.setdefault(journal_id, {})["web"] = compact_web(item)
     payload = {
-        "version": "1.1",
+        "version": "1.2",
         "generated_at": oa.get("generated_at") or cr.get("generated_at") or web.get("generated_at"),
         "scope": "pilot",
         "journal_count": len(records),
-        "interpretation": "Información complementaria automatizada, pendiente de revisión humana cuando corresponde.",
+        "interpretation": (
+            "Información complementaria automatizada. Los estados de consulta se "
+            "conservan separados de los hallazgos y de la revisión humana."
+        ),
         "records": records,
     }
-
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     OUT_PATH.write_text(text, encoding="utf-8")

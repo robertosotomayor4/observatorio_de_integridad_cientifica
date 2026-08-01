@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Genera un resumen legible y crítico del piloto v1.2."""
+"""Genera un resumen crítico del piloto OpenAlex y evidencias v1.4."""
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from collections import Counter
+from pathlib import Path
 
 from common import utc_now
 
 
-def load(path: str):
+def load(path: str) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
@@ -18,31 +18,51 @@ def main() -> None:
     cr_raw = load("data/evidencias/crossref_updates.json")
     cr_clean = load("data/evidencias/crossref_events_clean.json")
     ws = load("data/evidencias/web_scraping_pilot.json")
+
     oa_records = oa.get("records", [])
-    cr_records = cr_raw.get("records", [])
+    cr_raw_records = cr_raw.get("records", [])
+    cr_clean_records = cr_clean.get("records", [])
     ws_records = ws.get("records", [])
 
-    matched = sum(r.get("status") == "matched" for r in oa_records)
-    overridden = sum(r.get("status") == "matched_manual_override" for r in oa_records)
-    ambiguous = sum(r.get("status") == "ambiguous" for r in oa_records)
-    errors = sum(r.get("status") == "error" for r in oa_records)
-    quality_flagged = [(r.get("title"), r.get("quality_flags") or []) for r in oa_records if r.get("quality_flags")]
-    retracted_by_journal = [(r.get("title"), len(r.get("retracted_works") or [])) for r in oa_records if r.get("retracted_works")]
+    matched = sum(record.get("status") == "matched" for record in oa_records)
+    overridden = sum(
+        record.get("status") == "matched_manual_override" for record in oa_records
+    )
+    ambiguous = sum(record.get("status") == "ambiguous" for record in oa_records)
+    errors = sum(record.get("status") == "error" for record in oa_records)
+    quality_flagged = [
+        (record.get("title"), record.get("quality_flags") or [])
+        for record in oa_records
+        if record.get("quality_flags")
+    ]
+    retracted_by_journal = [
+        (record.get("title"), len(record.get("retracted_works") or []))
+        for record in oa_records
+        if record.get("retracted_works")
+    ]
     retracted = sum(count for _, count in retracted_by_journal)
 
-    raw_crossref = sum(len(r.get("evidence") or []) for r in cr_records)
-    clean_events = sum(len(r.get("events") or []) for r in cr_clean.get("records", []))
-    high_signal = cr_clean.get("high_signal_total", 0)
+    raw_crossref = sum(len(record.get("evidence") or []) for record in cr_raw_records)
+    clean_events = sum(len(record.get("events") or []) for record in cr_clean_records)
+    high_signal = int(cr_clean.get("high_signal_total", 0) or 0)
     event_counts = cr_clean.get("totals_by_event_type") or {}
-    crossref_errors = sum(r.get("status") in {"partial_error", "error"} for r in cr_records)
+    query_status_counts = Counter(
+        str(record.get("query_status") or record.get("status") or "desconocido")
+        for record in cr_clean_records
+    )
+    incomplete_crossref = sum(
+        query_status_counts[status] for status in ("not_run", "partial", "failed")
+    )
 
-    scraped_ok = sum(r.get("status") == "ok" for r in ws_records)
-    challenge = sum(r.get("status") == "challenge_or_invalid_page" for r in ws_records)
-    blocked = sum(r.get("status") == "blocked_by_robots" for r in ws_records)
-    http_errors = sum(r.get("status") == "http_error" for r in ws_records)
-    technical_errors = sum(r.get("status") == "error" for r in ws_records)
-    no_homepage = sum(r.get("status") == "no_safe_homepage" for r in ws_records)
-    categories = Counter()
+    scraped_ok = sum(record.get("status") == "ok" for record in ws_records)
+    challenge = sum(
+        record.get("status") == "challenge_or_invalid_page" for record in ws_records
+    )
+    blocked = sum(record.get("status") == "blocked_by_robots" for record in ws_records)
+    http_errors = sum(record.get("status") == "http_error" for record in ws_records)
+    technical_errors = sum(record.get("status") == "error" for record in ws_records)
+    no_homepage = sum(record.get("status") == "no_safe_homepage" for record in ws_records)
+    categories: Counter[str] = Counter()
     for record in ws_records:
         for page in record.get("pages") or []:
             if not page.get("usable"):
@@ -51,7 +71,7 @@ def main() -> None:
                 categories[category] += 1
 
     lines = [
-        "# Resumen del piloto OpenAlex y evidencias v1.2",
+        "# Resumen del piloto OpenAlex y evidencias v1.4",
         "",
         f"Generado: {utc_now()}",
         "",
@@ -69,17 +89,21 @@ def main() -> None:
     if quality_flagged:
         lines += ["", "### Controles de calidad OpenAlex"]
         for title, flags in quality_flagged:
-            codes = ", ".join(flag.get("code", "") for flag in flags)
+            codes = ", ".join(str(flag.get("code") or "") for flag in flags)
             lines.append(f"- {title}: {codes}")
 
     lines += [
         "",
-        "## Crossref",
+        "## Crossref y Retraction Watch",
         f"- Registros brutos recuperados: {raw_crossref}",
         f"- Eventos explícitos y deduplicados: {clean_events}",
         f"- Eventos de señal prioritaria: {high_signal}",
-        f"- Revistas con errores de consulta: {crossref_errors}",
+        f"- Revistas con consulta incompleta: {incomplete_crossref}",
+        "- Estados de consulta:",
     ]
+    for status, count in sorted(query_status_counts.items()):
+        lines.append(f"  - {status}: {count}")
+    lines.append("- Eventos por tipo:")
     for event_type, count in sorted(event_counts.items()):
         lines.append(f"  - {event_type}: {count}")
 
@@ -101,10 +125,18 @@ def main() -> None:
     lines += [
         "",
         "## Regla de interpretación",
-        "Los resultados son evidencia preliminar y quedan pendientes de revisión humana. Las correcciones y erratas se presentan como información editorial, no como señales adversas por sí solas. Las retractaciones, expresiones de preocupación, retiros y removals requieren revisión prioritaria y deben contrastarse con OpenAlex y la fuente editorial.",
+        (
+            "Los resultados son evidencia automatizada y no constituyen una conclusión "
+            "general sobre la revista. Las correcciones, erratas, corrigendas y adendas "
+            "se conservan como información editorial. Las retractaciones, expresiones de "
+            "preocupación, retiros y remociones requieren revisión humana prioritaria. "
+            "Una consulta parcial o fallida no puede presentarse como ausencia de hallazgos."
+        ),
         "",
     ]
-    Path("data/piloto/resumen_piloto.md").write_text("\n".join(lines), encoding="utf-8")
+    Path("data/piloto/resumen_piloto.md").write_text(
+        "\n".join(lines), encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":

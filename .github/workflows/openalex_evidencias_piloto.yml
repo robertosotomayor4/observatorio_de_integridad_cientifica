@@ -1,4 +1,4 @@
-name: Piloto OpenAlex y evidencias v1.2
+name: Piloto OpenAlex y evidencias v1.4
 
 on:
   workflow_dispatch:
@@ -45,6 +45,9 @@ jobs:
             exit 1
           fi
 
+      - name: Probar orientación y deduplicación Crossref
+        run: python -m unittest discover -s tests -p "test_crossref_pilot.py" -v
+
       - name: Ejecutar cruce OpenAlex
         run: |
           python scripts/openalex_pilot.py \
@@ -61,6 +64,12 @@ jobs:
             --output data/evidencias/crossref_updates.json \
             --clean-output data/evidencias/crossref_events_clean.json \
             --max-journals "${{ inputs.max_journals }}"
+
+      - name: Validar cobertura Crossref antes de publicar
+        run: |
+          python scripts/validate_crossref_pilot.py \
+            data/evidencias/crossref_events_clean.json \
+            --fail-on-incomplete
 
       - name: Ejecutar scraping piloto
         if: ${{ inputs.run_scraping }}
@@ -82,10 +91,16 @@ jobs:
       - name: Generar integración para el Verificador
         run: python scripts/build_web_integration.py
 
+      - name: Ejecutar pruebas de regresión de la interfaz
+        run: |
+          node --check assets/app.js
+          node tests/event_dedup.test.js
+          node tests/presentation_corrections.test.js
+
       - name: Guardar artefacto de auditoría
         uses: actions/upload-artifact@v5
         with:
-          name: piloto-openalex-evidencias
+          name: piloto-openalex-evidencias-v1-4
           path: |
             data/openalex/
             data/evidencias/
@@ -102,6 +117,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No hay cambios que publicar."
           else
-            git commit -m "Actualiza piloto OpenAlex y evidencias v1.2"
+            git commit -m "Actualiza piloto OpenAlex y evidencias v1.4"
             git push
           fi
