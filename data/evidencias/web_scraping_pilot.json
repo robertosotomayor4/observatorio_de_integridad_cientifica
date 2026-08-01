@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generated_at": "2026-07-11T10:04:40+00:00",
+  "generated_at": "2026-08-01T06:38:07+00:00",
   "scope": "pilot",
   "method": "Scraping limitado de páginas públicas; respeta robots.txt; no produce conclusiones automáticas",
   "records": [
@@ -717,6 +717,9 @@
           "title": "Tekmeria",
           "meta_description": "",
           "categories_found": {
+            "editorial_board": [
+              "editorial board"
+            ],
             "contact": [
               "contact"
             ]
@@ -784,6 +787,9 @@
           "title": "Tekmeria",
           "meta_description": "",
           "categories_found": {
+            "editorial_board": [
+              "editorial board"
+            ],
             "contact": [
               "contact"
             ]
@@ -851,11 +857,11 @@
     {
       "journal_id": "J19947836",
       "title": "Науковий вісник НЛТУ України",
-      "openalex_source_id": "https://openalex.org/S2764816348",
-      "homepage_url": "https://nv.nltu.edu.ua",
+      "openalex_source_id": "https://openalex.org/S4306539687",
+      "homepage_url": "http://nv.nltu.edu.ua",
       "pages": [
         {
-          "url": "https://nv.nltu.edu.ua",
+          "url": "http://nv.nltu.edu.ua",
           "http_status": 200,
           "content_type": "text/html; charset=utf-8",
           "title": "Scientific Bulletin of UNFU",
@@ -1065,8 +1071,7 @@
       "homepage_url": "http://morphology.dma.dp.ua",
       "pages": [],
       "review_status": "pending_human_review",
-      "status": "error",
-      "error": "URLError: <urlopen error [Errno 101] Network is unreachable>"
+      "status": "blocked_by_robots"
     },
     {
       "journal_id": "J20531583",
