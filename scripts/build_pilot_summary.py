@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera un resumen crítico del piloto OpenAlex y evidencias v1.4."""
+"""Genera un resumen crítico del piloto OpenAlex y evidencias v1.5."""
 from __future__ import annotations
 
 import json
@@ -71,7 +71,7 @@ def main() -> None:
                 categories[category] += 1
 
     lines = [
-        "# Resumen del piloto OpenAlex y evidencias v1.4",
+        "# Resumen del piloto OpenAlex y evidencias v1.5",
         "",
         f"Generado: {utc_now()}",
         "",

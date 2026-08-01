@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Consulta y normaliza actualizaciones editoriales de Crossref por ISSN.
 
-Versión 1.4: corrige la orientación obra-aviso, registra completitud de cada
-consulta, evita enviar correcciones informativas a la cola humana prioritaria
-y deja trazabilidad suficiente para bloquear publicaciones incompletas.
+Versión 1.5: conserva los controles de completitud de v1.4 y añade una
+reconciliación defensiva de pares recíprocos. Crossref puede exponer los dos
+DOI del mismo evento en direcciones opuestas; la orientación se resuelve con
+el título del aviso, el rol de consulta y la fecha, sin descartar evidencia.
 """
 from __future__ import annotations
 
@@ -40,6 +41,29 @@ QUERIES = (
     ("has-update:true", "work_updated"),
     ("is-update:true", "update_notice"),
     ("update-type:retraction", "retraction_notice"),
+)
+
+
+NOTICE_TITLE_PATTERNS = {
+    "retraction": re.compile(r"\b(?:retraction|retracted|retractacion|retractado)\b", re.I),
+    "expression_of_concern": re.compile(
+        r"\b(?:expression\s+of\s+concern|expresion\s+de\s+preocupacion)\b", re.I
+    ),
+    "withdrawal": re.compile(r"\b(?:withdrawal|withdrawn|retiro|retirado)\b", re.I),
+    "removal": re.compile(r"\b(?:removal|removed|remocion|removido)\b", re.I),
+    "correction": re.compile(
+        r"\b(?:author\s+correction|publisher\s+correction|correction|correccion)\b", re.I
+    ),
+    "erratum": re.compile(r"\b(?:erratum|fe\s+de\s+erratas)\b", re.I),
+    "corrigendum": re.compile(r"\b(?:corrigendum|corrigenda)\b", re.I),
+    "addendum": re.compile(r"\b(?:addendum|adenda)\b", re.I),
+}
+ANY_NOTICE_TITLE_PATTERN = re.compile(
+    r"\b(?:retraction|retracted|expression\s+of\s+concern|withdrawal|withdrawn|"
+    r"removal|removed|author\s+correction|publisher\s+correction|correction|"
+    r"erratum|corrigendum|corrigenda|addendum|retractacion|expresion\s+de\s+"
+    r"preocupacion|retiro|remocion|correccion|adenda)\b",
+    re.I,
 )
 
 
@@ -157,7 +181,7 @@ def crossref_items(
                 "cursor": cursor,
             },
             headers={
-                "User-Agent": "ObservatorioIntegridadCientifica/1.4 (+https://github.com/robertosotomayor4/observatorio_de_integridad_cientifica)"
+                "User-Agent": "ObservatorioIntegridadCientifica/1.5 (+https://github.com/robertosotomayor4/observatorio_de_integridad_cientifica)"
             },
         )
         pages += 1
@@ -351,6 +375,123 @@ def normalized_events(item: dict[str, Any]) -> list[dict[str, Any]]:
     return events
 
 
+
+
+def _date_key(value: str) -> tuple[int, int, int]:
+    try:
+        parts = [int(part) for part in str(value or "").split("-") if part]
+        return tuple((parts + [0, 0, 0])[:3])  # type: ignore[return-value]
+    except (TypeError, ValueError):
+        return (0, 0, 0)
+
+
+def build_doi_metadata(evidence: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Resume título, fecha, URL y roles observados para cada DOI del lote."""
+    metadata: dict[str, dict[str, Any]] = {}
+    for item in evidence:
+        doi = normalize_doi(item.get("doi"))
+        if not doi:
+            continue
+        entry = metadata.setdefault(
+            doi, {"title": "", "date": "", "url": "", "roles": set()}
+        )
+        title = str(item.get("title") or "").strip()
+        date = iso_date(item.get("published")) or iso_date(item.get("created"))
+        url = str(item.get("url") or "").strip()
+        role = str(item.get("evidence_role") or "").strip()
+        if title and not entry["title"]:
+            entry["title"] = title
+        if date and (not entry["date"] or _date_key(date) < _date_key(entry["date"])):
+            entry["date"] = date
+        if url and not entry["url"]:
+            entry["url"] = url
+        if role:
+            entry["roles"].add(role)
+    return metadata
+
+
+def notice_likelihood(
+    doi: str, event_type: str, metadata: dict[str, dict[str, Any]]
+) -> tuple[int, list[str]]:
+    """Puntúa si un DOI parece ser el aviso editorial, no la obra original."""
+    entry = metadata.get(normalize_doi(doi)) or {}
+    title = plain_text(entry.get("title"))
+    roles = set(entry.get("roles") or [])
+    score = 0
+    reasons: list[str] = []
+
+    pattern = NOTICE_TITLE_PATTERNS.get(event_type)
+    if pattern and pattern.search(title):
+        score += 12
+        reasons.append("titulo_especifico")
+    elif ANY_NOTICE_TITLE_PATTERN.search(title):
+        score += 7
+        reasons.append("titulo_de_aviso")
+
+    if event_type == "retraction" and "retraction_notice" in roles:
+        score += 5
+        reasons.append("filtro_retraction_notice")
+    if "update_notice" in roles:
+        score += 3
+        reasons.append("filtro_is_update")
+    if "work_updated" in roles:
+        reasons.append("filtro_has_update")
+    return score, reasons
+
+
+def reconcile_event_orientation(
+    event: dict[str, Any], metadata: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    """Reorienta pares obra-aviso cuando el API los expone de forma recíproca.
+
+    El título pesa más que el filtro que recuperó el registro. La fecha solo
+    actúa como desempate débil, porque un aviso suele publicarse después de la
+    obra, pero esa regla no es absoluta.
+    """
+    notice_doi = normalize_doi(event.get("notice_doi"))
+    work_doi = normalize_doi(event.get("work_doi"))
+    if not notice_doi or not work_doi or notice_doi == work_doi:
+        event["orientation_status"] = "insufficient_identifiers"
+        return event
+
+    event_type = str(event.get("event_type") or "")
+    notice_score, notice_reasons = notice_likelihood(notice_doi, event_type, metadata)
+    work_score, work_reasons = notice_likelihood(work_doi, event_type, metadata)
+
+    notice_date = str((metadata.get(notice_doi) or {}).get("date") or "")
+    work_date = str((metadata.get(work_doi) or {}).get("date") or "")
+    if _date_key(notice_date) > _date_key(work_date) and _date_key(work_date) != (0, 0, 0):
+        notice_score += 2
+        notice_reasons.append("fecha_posterior")
+    elif _date_key(work_date) > _date_key(notice_date) and _date_key(notice_date) != (0, 0, 0):
+        work_score += 2
+        work_reasons.append("fecha_posterior")
+
+    swapped = work_score >= notice_score + 3
+    decisive = abs(work_score - notice_score) >= 3
+    if swapped:
+        notice_doi, work_doi = work_doi, notice_doi
+        notice_score, work_score = work_score, notice_score
+        notice_reasons, work_reasons = work_reasons, notice_reasons
+
+    notice_meta = metadata.get(notice_doi) or {}
+    work_meta = metadata.get(work_doi) or {}
+    event["notice_doi"] = notice_doi
+    event["work_doi"] = work_doi
+    event["notice_title"] = str(notice_meta.get("title") or event.get("notice_title") or "")
+    event["notice_url"] = str(notice_meta.get("url") or event.get("notice_url") or "")
+    event["notice_date"] = str(notice_meta.get("date") or event.get("notice_date") or "")
+    event["work_title"] = str(work_meta.get("title") or event.get("work_title") or "")
+    event["orientation_status"] = "resolved_by_metadata" if decisive else "role_assumed"
+    event["orientation_basis"] = (
+        f"{event.get('orientation_basis') or 'crossref'}; "
+        f"notice_score={notice_score}({','.join(notice_reasons) or 'sin_senales'}); "
+        f"work_score={work_score}({','.join(work_reasons) or 'sin_senales'}); "
+        f"swapped={str(swapped).lower()}"
+    )
+    return event
+
+
 def derive_query_status(record: dict[str, Any], event_count: int) -> str:
     if record.get("status") == "no_issn":
         return "not_run"
@@ -427,24 +568,14 @@ def deduplicate_events(raw_records: list[dict[str, Any]]) -> dict[str, Any]:
         merged: dict[tuple[str, str], dict[str, Any]] = {}
         dropped_without_event = 0
         evidence = rec.get("evidence") or []
-        titles_by_doi = {
-            normalize_doi(item.get("doi")): str(item.get("title") or "").strip()
-            for item in evidence
-            if item.get("doi") and item.get("title")
-        }
+        doi_metadata = build_doi_metadata(evidence)
 
         for item in evidence:
             events = normalized_events(item)
             if not events:
                 dropped_without_event += 1
             for event in events:
-                event["work_title"] = event.get("work_title") or titles_by_doi.get(
-                    normalize_doi(event.get("work_doi")), ""
-                )
-                if not event.get("notice_title"):
-                    event["notice_title"] = titles_by_doi.get(
-                        normalize_doi(event.get("notice_doi")), ""
-                    )
+                event = reconcile_event_orientation(event, doi_metadata)
                 key = event_identity(event)
                 current = merged.get(key)
                 if current is None:
@@ -492,7 +623,7 @@ def deduplicate_events(raw_records: list[dict[str, Any]]) -> dict[str, Any]:
         )
 
     return {
-        "version": "1.4",
+        "version": "1.5",
         "schema_version": "1.1",
         "generated_at": utc_now(),
         "source": "Crossref REST API; eventos normalizados con orientación obra-aviso y deduplicación trazable",
@@ -597,7 +728,7 @@ def main() -> None:
         records.append(rec)
 
     raw_payload = {
-        "version": "1.4",
+        "version": "1.5",
         "schema_version": "1.1",
         "generated_at": utc_now(),
         "source": (

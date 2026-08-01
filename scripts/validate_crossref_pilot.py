@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Valida el esquema y la completitud del piloto Crossref v1.4."""
+"""Valida el esquema y la completitud del piloto Crossref v1.5."""
 from __future__ import annotations
 
 import argparse
@@ -98,7 +98,7 @@ def main() -> None:
         for error in errors:
             print(f"- {error}", file=sys.stderr)
         raise SystemExit(1)
-    print("Validación Crossref v1.4: correcta")
+    print("Validación Crossref v1.5: correcta")
 
 
 if __name__ == "__main__":

@@ -93,6 +93,68 @@ class CrossrefPilotTests(unittest.TestCase):
         self.assertEqual(event["review_status"], "not_prioritized")
         self.assertEqual(set(event["evidence_roles"]), {"work_updated", "update_notice"})
 
+    def test_reciprocal_has_update_records_use_notice_title_to_orient(self) -> None:
+        original = "10.1038/nrm974"
+        notice = "10.1038/nrm1048"
+        record = {
+            "journal_id": "J14710072",
+            "title": "Nature Reviews Molecular Cell Biology",
+            "issn_used": "1471-0072",
+            "query_log": complete_logs(),
+            "query_errors": [],
+            "evidence": [
+                raw_item(
+                    doi=original,
+                    title="Sorting out the cellular functions of sorting nexins",
+                    role="work_updated",
+                    related_doi=notice,
+                ),
+                raw_item(
+                    doi=notice,
+                    title="Correction: Sorting out the cellular functions of sorting nexins",
+                    role="work_updated",
+                    related_doi=original,
+                ),
+            ],
+        }
+        events = module.deduplicate_events([record])["records"][0]["events"]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["work_doi"], original)
+        self.assertEqual(events[0]["notice_doi"], notice)
+        self.assertEqual(events[0]["orientation_status"], "resolved_by_metadata")
+
+    def test_reciprocal_erratum_records_are_also_oriented(self) -> None:
+        original = "10.1038/nrm1526"
+        notice = "10.1038/nrm1759"
+        record = {
+            "journal_id": "J14710072",
+            "title": "Nature Reviews Molecular Cell Biology",
+            "issn_used": "1471-0072",
+            "query_log": complete_logs(),
+            "query_errors": [],
+            "evidence": [
+                raw_item(
+                    doi=original,
+                    title="Artículo original de prueba",
+                    role="work_updated",
+                    related_doi=notice,
+                    event_type="erratum",
+                ),
+                raw_item(
+                    doi=notice,
+                    title="Erratum: Artículo original de prueba",
+                    role="work_updated",
+                    related_doi=original,
+                    event_type="erratum",
+                ),
+            ],
+        }
+        events = module.deduplicate_events([record])["records"][0]["events"]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["event_type"], "erratum")
+        self.assertEqual(events[0]["work_doi"], original)
+        self.assertEqual(events[0]["notice_doi"], notice)
+
     def test_high_signal_event_enters_human_queue(self) -> None:
         record = {
             "journal_id": "JTEST0002",
