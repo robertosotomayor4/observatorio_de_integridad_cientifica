@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Valida el esquema y la completitud del piloto Crossref v1.5."""
+"""Valida el esquema y la completitud del piloto Crossref v1.6."""
 from __future__ import annotations
 
 import argparse
@@ -60,8 +60,28 @@ def validate(payload: dict[str, Any], fail_on_incomplete: bool = False) -> list[
 
             notice_doi = normalize_doi(event.get("notice_doi"))
             work_doi = normalize_doi(event.get("work_doi"))
-            if notice_doi and notice_doi == work_doi:
+            single_record = bool(event.get("single_record_event"))
+            orientation_status = str(event.get("orientation_status") or "")
+
+            if event_type not in HIGH_SIGNAL_EVENTS | INFORMATIONAL_EVENTS:
+                errors.append(f"{journal_id}/{event_id}: event_type no reconocido: {event_type!r}")
+            if event_type in HIGH_SIGNAL_EVENTS and not (work_doi or notice_doi):
+                errors.append(f"{journal_id}/{event_id}: evento prioritario sin DOI verificable")
+
+            if single_record:
+                if not work_doi:
+                    errors.append(f"{journal_id}/{event_id}: evento de registro único sin work_doi")
+                if notice_doi:
+                    errors.append(
+                        f"{journal_id}/{event_id}: evento de registro único no debe inventar notice_doi"
+                    )
+                if orientation_status != "single_record_no_distinct_notice":
+                    errors.append(
+                        f"{journal_id}/{event_id}: orientation_status inconsistente para registro único"
+                    )
+            elif notice_doi and notice_doi == work_doi:
                 errors.append(f"{journal_id}/{event_id}: obra y aviso tienen el mismo DOI")
+
             if notice_doi and work_doi:
                 pair_key = (event_type, frozenset((notice_doi, work_doi)))
                 pair_directions.setdefault(pair_key, set()).add((notice_doi, work_doi))
@@ -98,7 +118,7 @@ def main() -> None:
         for error in errors:
             print(f"- {error}", file=sys.stderr)
         raise SystemExit(1)
-    print("Validación Crossref v1.5: correcta")
+    print("Validación Crossref v1.6: correcta")
 
 
 if __name__ == "__main__":

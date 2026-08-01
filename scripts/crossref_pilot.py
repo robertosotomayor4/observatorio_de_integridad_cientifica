@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Consulta y normaliza actualizaciones editoriales de Crossref por ISSN.
 
-Versión 1.5: conserva los controles de completitud de v1.4 y añade una
-reconciliación defensiva de pares recíprocos. Crossref puede exponer los dos
-DOI del mismo evento en direcciones opuestas; la orientación se resuelve con
-el título del aviso, el rol de consulta y la fecha, sin descartar evidencia.
+Versión 1.6: conserva la reconciliación de pares recíprocos y evita perder
+eventos editoriales que Crossref representa con un único DOI. En esos casos
+se conserva la obra marcada por el editor, se deja explícito que no existe un
+aviso DOI distinto y no se fabrica una relación obra-aviso inexistente.
 """
 from __future__ import annotations
 
@@ -37,6 +37,16 @@ RECOGNIZED_EVENTS = {
 HIGH_SIGNAL_EVENTS = {"retraction", "expression_of_concern", "withdrawal", "removal"}
 INFORMATIONAL_EVENTS = RECOGNIZED_EVENTS - HIGH_SIGNAL_EVENTS
 
+EVENT_TYPE_ALIASES = {
+    "retracted": "retraction",
+    "withdrawn": "withdrawal",
+    "withdraw": "withdrawal",
+    "removed": "removal",
+    "remove": "removal",
+    "corrected": "correction",
+    "corrigenda": "corrigendum",
+}
+
 QUERIES = (
     ("has-update:true", "work_updated"),
     ("is-update:true", "update_notice"),
@@ -66,6 +76,21 @@ ANY_NOTICE_TITLE_PATTERN = re.compile(
     re.I,
 )
 
+EXPLICIT_SINGLE_RECORD_TITLE_PATTERNS = {
+    "retraction": re.compile(r"^\s*(?:retraction|retracted|retractacion|retractado)\b", re.I),
+    "expression_of_concern": re.compile(
+        r"^\s*(?:expression\s+of\s+concern|expresion\s+de\s+preocupacion)\b", re.I
+    ),
+    "withdrawal": re.compile(r"^\s*(?:withdrawal|withdrawn|retiro|retirado)\b", re.I),
+    "removal": re.compile(r"^\s*(?:removal|removed|remocion|removido)\b", re.I),
+    "correction": re.compile(
+        r"^\s*(?:author\s+correction|publisher\s+correction|correction|correccion)\b", re.I
+    ),
+    "erratum": re.compile(r"^\s*(?:erratum|fe\s+de\s+erratas)\b", re.I),
+    "corrigendum": re.compile(r"^\s*(?:corrigendum|corrigenda)\b", re.I),
+    "addendum": re.compile(r"^\s*(?:addendum|adenda)\b", re.I),
+}
+
 
 def plain_text(value: Any) -> str:
     text = unicodedata.normalize("NFKD", str(value or ""))
@@ -92,7 +117,7 @@ def normalize_event_type(raw_type: Any, notice_title: Any = "", label: Any = "")
         return "withdrawal"
     if re.search(r"\b(?:removal|removed|remocion)\b", evidence):
         return "removal"
-    return raw
+    return EVENT_TYPE_ALIASES.get(raw, raw)
 
 
 def review_status_for(event_type: str) -> str:
@@ -181,7 +206,7 @@ def crossref_items(
                 "cursor": cursor,
             },
             headers={
-                "User-Agent": "ObservatorioIntegridadCientifica/1.5 (+https://github.com/robertosotomayor4/observatorio_de_integridad_cientifica)"
+                "User-Agent": "ObservatorioIntegridadCientifica/1.6 (+https://github.com/robertosotomayor4/observatorio_de_integridad_cientifica)"
             },
         )
         pages += 1
@@ -270,6 +295,45 @@ def base_event(event_type: str, role: str) -> dict[str, Any]:
     }
 
 
+def title_explicitly_marks_event(event_type: str, title: Any) -> bool:
+    pattern = EXPLICIT_SINGLE_RECORD_TITLE_PATTERNS.get(event_type)
+    return bool(pattern and pattern.search(plain_text(title)))
+
+
+def single_record_event(
+    *,
+    event_type: str,
+    role: str,
+    item_doi: str,
+    item_title: str,
+    item_url: str,
+    item_date: str,
+    metadata_source: str,
+    record_id: Any = None,
+    orientation_basis: str,
+) -> dict[str, Any]:
+    """Conserva una obra marcada sin inventar un aviso editorial separado."""
+    event = base_event(event_type, role)
+    source = metadata_source or "crossref"
+    event.update(
+        {
+            "work_doi": item_doi,
+            "work_title": item_title,
+            "notice_doi": "",
+            "notice_title": "",
+            "notice_url": item_url,
+            "notice_date": item_date,
+            "metadata_source": source,
+            "metadata_sources": [source],
+            "record_id": record_id,
+            "orientation_status": "single_record_no_distinct_notice",
+            "orientation_basis": orientation_basis,
+            "single_record_event": True,
+        }
+    )
+    return event
+
+
 def normalized_events(item: dict[str, Any]) -> list[dict[str, Any]]:
     """Convierte un registro Crossref en eventos obra-aviso explícitos.
 
@@ -316,6 +380,23 @@ def normalized_events(item: dict[str, Any]) -> list[dict[str, Any]]:
                 }
             )
         if event["notice_doi"] and event["notice_doi"] == event["work_doi"]:
+            if item_doi and title_explicitly_marks_event(event_type, item_title):
+                events.append(
+                    single_record_event(
+                        event_type=event_type,
+                        role=role,
+                        item_doi=item_doi,
+                        item_title=item_title,
+                        item_url=item_url,
+                        item_date=item_date,
+                        metadata_source=str(update.get("source") or "crossref"),
+                        record_id=update.get("record-id"),
+                        orientation_basis=(
+                            "Crossref devolvió una relación autorreferencial; "
+                            "se conserva la obra marcada y no se infiere un aviso DOI distinto"
+                        ),
+                    )
+                )
             continue
         events.append(event)
 
@@ -352,6 +433,22 @@ def normalized_events(item: dict[str, Any]) -> list[dict[str, Any]]:
                     }
                 )
             if event["notice_doi"] and event["notice_doi"] == event["work_doi"]:
+                if item_doi and title_explicitly_marks_event(event_type, item_title):
+                    events.append(
+                        single_record_event(
+                            event_type=event_type,
+                            role=role,
+                            item_doi=item_doi,
+                            item_title=item_title,
+                            item_url=item_url,
+                            item_date=item_date,
+                            metadata_source="crossref_relation",
+                            orientation_basis=(
+                                "Crossref devolvió una relación autorreferencial; "
+                                "se conserva la obra marcada y no se infiere un aviso DOI distinto"
+                            ),
+                        )
+                    )
                 continue
             events.append(event)
 
@@ -371,6 +468,29 @@ def normalized_events(item: dict[str, Any]) -> list[dict[str, Any]]:
             }
         )
         events.append(event)
+
+    if not events and item_doi:
+        inferred_type = normalize_event_type("", item_title)
+        if (
+            inferred_type in RECOGNIZED_EVENTS
+            and title_explicitly_marks_event(inferred_type, item_title)
+            and role in {"work_updated", "update_notice", "retraction_notice"}
+        ):
+            events.append(
+                single_record_event(
+                    event_type=inferred_type,
+                    role=role,
+                    item_doi=item_doi,
+                    item_title=item_title,
+                    item_url=item_url,
+                    item_date=item_date,
+                    metadata_source="crossref_filter",
+                    orientation_basis=(
+                        "El registro fue recuperado por un filtro de actualización y su título "
+                        "marca explícitamente el evento, pero no existe un DOI de aviso distinto"
+                    ),
+                )
+            )
 
     return events
 
@@ -450,6 +570,9 @@ def reconcile_event_orientation(
     """
     notice_doi = normalize_doi(event.get("notice_doi"))
     work_doi = normalize_doi(event.get("work_doi"))
+    if event.get("single_record_event"):
+        event["orientation_status"] = "single_record_no_distinct_notice"
+        return event
     if not notice_doi or not work_doi or notice_doi == work_doi:
         event["orientation_status"] = "insufficient_identifiers"
         return event
@@ -539,6 +662,8 @@ def merge_event(current: dict[str, Any], event: dict[str, Any]) -> None:
         "reason_summary",
         "record_id",
         "orientation_basis",
+        "orientation_status",
+        "single_record_event",
     ):
         if not current.get(field) and event.get(field):
             current[field] = event[field]
@@ -623,7 +748,7 @@ def deduplicate_events(raw_records: list[dict[str, Any]]) -> dict[str, Any]:
         )
 
     return {
-        "version": "1.5",
+        "version": "1.6",
         "schema_version": "1.1",
         "generated_at": utc_now(),
         "source": "Crossref REST API; eventos normalizados con orientación obra-aviso y deduplicación trazable",
@@ -728,7 +853,7 @@ def main() -> None:
         records.append(rec)
 
     raw_payload = {
-        "version": "1.5",
+        "version": "1.6",
         "schema_version": "1.1",
         "generated_at": utc_now(),
         "source": (

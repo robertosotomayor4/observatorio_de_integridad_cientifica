@@ -131,6 +131,8 @@ def compact_crossref(record: dict[str, Any]) -> dict[str, Any]:
                 "evidence_roles": event.get("evidence_roles") or [],
                 "review_status": event.get("review_status") or "not_prioritized",
                 "orientation_basis": event.get("orientation_basis") or "",
+                "orientation_status": event.get("orientation_status") or "",
+                "single_record_event": bool(event.get("single_record_event")),
                 "alternate_notices": event.get("alternate_notices") or [],
             }
         )
