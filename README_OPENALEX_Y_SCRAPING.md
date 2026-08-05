@@ -1,56 +1,127 @@
-# Paquete piloto OpenAlex y evidencias v1.2
+# Piloto OpenAlex, Crossref, Retraction Watch y scraping — v1.6
 
-Esta revisión mantiene el piloto de 30 revistas y añade controles de calidad antes de integrar resultados en la web pública.
+## Estado
 
-## Cambios principales
+La versión v1.6 estabiliza el piloto de 30 revistas y está validada mediante GitHub Actions y pruebas de regresión.
 
-1. **Crossref depurado**
-   - Conserva un archivo bruto para auditoría.
-   - Genera `data/evidencias/crossref_events_clean.json` con eventos explícitos y deduplicados.
-   - Separa correcciones y erratas (informativas) de retractaciones, expresiones de preocupación, retiros y removals (revisión prioritaria).
+Resultados comprobados:
 
-2. **Acta Cardiologica resuelta con trazabilidad**
-   - Se incorpora `config/openalex_overrides.csv`.
-   - La revista principal queda asociada al registro OpenAlex `S18670189`.
-   - El segundo candidato corresponde al suplemento y no se combina automáticamente con la revista principal.
+- 30 revistas procesadas;
+- 221 eventos explícitos y deduplicados;
+- 19 eventos prioritarios;
+- 12 retractaciones;
+- 2 expresiones de preocupación;
+- 2 remociones;
+- 3 retiros;
+- 0 consultas Crossref incompletas.
 
-3. **Controles de calidad OpenAlex**
-   - Marca coincidencias con baja similitud de título aunque el ISSN coincida.
-   - Detecta registros aislados anteriores al inicio de la serie sostenida para evitar gráficas históricas engañosas.
+Los resultados automatizados no constituyen una conclusión general sobre la revista.
 
-4. **Resumen más útil**
-   - Informa resultados brutos y depurados.
-   - Cuenta eventos por tipo.
-   - Registra banderas de calidad y cobertura real del scraping.
+## Reglas estructurales
 
-## Instalación
+1. Se mantienen separados:
+   - artículo afectado;
+   - aviso editorial;
+   - revista;
+   - evidencia automatizada;
+   - revisión humana.
+2. Una retractación aislada no prueba una conducta global de la revista.
+3. Una consulta vacía solo significa «sin hallazgos» cuando terminó completamente.
+4. Los estados parciales, fallidos o truncados bloquean la publicación.
+5. Las correcciones, erratas, corrigendas y adendas son informativas.
+6. Las retractaciones, expresiones de preocupación, retiros y remociones ingresan a revisión prioritaria.
+7. Un bloqueo de scraping es una limitación técnica, no una señal negativa.
 
-Copie en la raíz del repositorio:
+## Orientación y deduplicación
 
-- `.github`
-- `config`
-- `scripts`
-- `README_OPENALEX_Y_SCRAPING.md`
+La v1.6:
 
-Cuando Windows pregunte, acepte combinar carpetas y reemplazar archivos.
+- fusiona relaciones recíprocas sin perder procedencia;
+- orienta artículo y aviso usando título, rol de consulta y fecha como apoyo;
+- conserva avisos alternativos;
+- genera identificadores estables de evento;
+- impide dobles conteos entre Crossref, Retraction Watch y OpenAlex;
+- conserva eventos de registro único.
 
-En GitHub Desktop use el resumen:
+### Evento de registro único
 
-`Depura evidencias OpenAlex y Crossref v1.2`
+Cuando el mismo DOI representa la obra retirada/removida y no existe un aviso DOI distinto comprobado:
 
-Haga **Commit to main**, luego **Pull origin** si aparece y finalmente **Push origin**.
+- `work_doi` conserva el DOI;
+- `notice_doi` queda vacío;
+- no se inventa un aviso;
+- la interfaz muestra «Fecha del evento».
 
-## Ejecución
+Cuando existen obra y aviso diferentes, la interfaz muestra «Fecha del aviso».
 
-En GitHub → Actions seleccione **Piloto OpenAlex y evidencias v1.2**, mantenga 30 revistas y scraping activado.
+## Estados de consulta
 
-## Archivos de salida
+- `not_run`
+- `complete_no_findings`
+- `complete_with_findings`
+- `partial`
+- `failed`
 
-- `data/openalex/pilot_openalex.json`
-- `data/openalex/pilot_openalex_audit.csv`
-- `data/evidencias/crossref_updates.json` (bruto)
-- `data/evidencias/crossref_events_clean.json` (depurado)
+Solo los dos estados `complete_*` permiten publicar un resultado completo.
+
+## Revisión humana
+
+`pending_human_review` pertenece a la evidencia automatizada. No significa que la revisión humana haya comenzado.
+
+La fuente pública de autoridad para la revisión humana es exclusivamente:
+
+`data/human_reviews.json`
+
+Reglas:
+
+- sin registro explícito → `No iniciado`;
+- `En proceso` exige registro, responsable y fecha;
+- la conclusión humana se publica únicamente con evidencia, responsable, fecha y decisión aprobada;
+- una decisión `Observada`, una reclasificación o una ambigüedad relevante exige segunda revisión.
+
+## Archivos principales
+
+- `.github/workflows/openalex_evidencias_piloto.yml`
+- `scripts/crossref_pilot.py`
+- `scripts/validate_crossref_pilot.py`
+- `scripts/build_pilot_summary.py`
+- `scripts/build_web_integration.py`
+- `tests/test_crossref_pilot.py`
+- `tests/event_dedup.test.js`
+- `tests/presentation_corrections.test.js`
+- `tests/render_regression.test.js`
+- `data/evidencias/crossref_updates.json`
+- `data/evidencias/crossref_events_clean.json`
 - `data/evidencias/web_scraping_pilot.json`
+- `data/complementary/pilot_integrated.json`
 - `data/piloto/resumen_piloto.md`
+- `data/human_reviews.json`
 
-Los resultados siguen siendo preliminares y requieren revisión humana antes de mostrarse en el Verificador.
+## Operación
+
+El workflow continúa siendo manual.
+
+1. Abrir `Actions`.
+2. Seleccionar `Piloto OpenAlex y evidencias v1.6`.
+3. Mantener 30 revistas durante la validación humana.
+4. No ampliar la cobertura hasta completar el circuito piloto.
+5. Si cualquier control falla, no reejecutar sin revisar el error.
+6. Registrar versión, responsable, pruebas y commit.
+
+## Commits de referencia
+
+- `6b58e06`: v1.4.
+- `9e4d87b`: v1.5.
+- `7d7c5d2`: v1.6.
+- `04c42d1`: publicación de datos del piloto.
+- `4332810`: corrección de estado humano y fechas.
+- `9f0a088`: actualización de regresión humana.
+
+## Pendientes
+
+1. Revisar humanamente los 19 eventos prioritarios.
+2. Asignar responsables y segunda revisión.
+3. Implementar la consulta exhaustiva de retractaciones OpenAlex.
+4. Ampliar Crossref/Retraction Watch solo por lotes compatibles con la capacidad humana.
+5. Mantener el scraping en lotes controlados.
+6. Aprobar una frecuencia de actualización.
