@@ -4,7 +4,6 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
-
 const root = path.resolve(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "assets", "app.js"), "utf8");
 const context = {
@@ -25,7 +24,6 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(source, context, { filename: "assets/app.js" });
-
 const catalogPayload = JSON.parse(fs.readFileSync(path.join(root, "data", "catalog.json"), "utf8"));
 const catalog = new Map(catalogPayload.rows.map(row => {
   const record = Object.fromEntries(catalogPayload.fields.map((field, index) => [field, row[index]]));
@@ -33,12 +31,10 @@ const catalog = new Map(catalogPayload.rows.map(row => {
 }));
 const pilot = JSON.parse(fs.readFileSync(path.join(root, "data", "complementary", "pilot_integrated.json"), "utf8")).records;
 const humans = JSON.parse(fs.readFileSync(path.join(root, "data", "human_reviews.json"), "utf8")).records;
-
 function readJson(relative) {
   const target = path.join(root, relative);
   return fs.existsSync(target) ? JSON.parse(fs.readFileSync(target, "utf8")) : { records: {} };
 }
-
 function render(journalId) {
   const journal = catalog.get(journalId);
   assert(journal, `No existe ${journalId} en catálogo`);
@@ -50,14 +46,12 @@ function render(journalId) {
   if (openalex) complementary.openalex = openalex;
   return context.journalHtml(journal, detail, Object.keys(complementary).length ? complementary : null, humans[journalId] || null);
 }
-
 const acta = render("J00015385");
 assert(acta.includes("Se localizaron 2 eventos editoriales prioritarios: 1 retractación y 1 expresión de preocupación"));
 assert(acta.includes("Usefulness of real-time three-dimensional echocardiography"));
 assert.strictEqual((acta.match(/class="automated-finding high"/g) || []).length, 2);
 assert(!acta.includes("No iniciado No iniciado"));
 assert((acta.match(/No iniciado/g) || []).length <= 3, "El estado humano no debe repetirse indefinidamente");
-
 const currentProblems = render("J00113840");
 assert(currentProblems.includes("Se localizaron 5 eventos editoriales prioritarios"));
 assert.strictEqual((currentProblems.match(/class="automated-finding high"/g) || []).length, 5);
@@ -66,9 +60,11 @@ assert(currentProblems.includes("<strong>No iniciado</strong>"));
 assert(!currentProblems.includes("<strong>En proceso</strong>"));
 assert(currentProblems.includes("<dt>Fecha del aviso</dt>"));
 assert(currentProblems.includes("<dt>Fecha del evento</dt>"));
-
 const biotech = render("J2190572X");
-assert(biotech.includes("Sin hallazgos"));
+// Regression: legacy catalog fields cannot replace an explicit human review record.
+assert(biotech.includes('<span class="section-result-badge neutral">No iniciado</span>'));
+assert(biotech.includes("<strong>No iniciado</strong>"));
+assert(!biotech.includes("Sin hallazgos en la revisión humana"));
 assert(!biotech.includes("No iniciado No iniciado"));
 
 const zygote = render("J09671994");
@@ -81,5 +77,4 @@ assert(f452.includes("No requiere por ahora"));
 const civil = render("J23321091");
 assert(civil.includes("Revista observada"));
 assert(civil.includes("Conclusión de la revisión humana"));
-
 console.log("OK: seis fichas representativas renderizadas sin duplicaciones ni pérdida de estados.");
