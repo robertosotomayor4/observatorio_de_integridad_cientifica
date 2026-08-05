@@ -2075,22 +2075,8 @@ function capitalize(value) {
 }
 
 function effectiveHumanReview(journal, record) {
-  if (record) return record;
-
-  const legacyStatus = journal.qualitative_review_status;
-  const legacyResult = journal.qualitative_review_result;
-  if (legacyStatus === "Completed") {
-    if (legacyResult === "Observed") {
-      return { status: "Culminada", result: "Observada", review_date: journal.review_date || "", public_summary: journal.qualitative_summary || "", evidence: [], legacy: true };
-    }
-    if (legacyResult === "No additional alert") {
-      return { status: "Culminada", result: "Sin hallazgos", review_date: journal.review_date || "", public_summary: journal.qualitative_summary || "", evidence: [], legacy: true };
-    }
-    if (legacyResult === "Monitor") {
-      return { status: "En proceso", result: "", review_date: journal.review_date || "", public_summary: journal.qualitative_summary || "", evidence: [], legacy: true };
-    }
-  }
-  return { status: "No iniciado", result: "", review_date: "", evidence: [], inferred_default: true };
+  if (record && typeof record === "object") return record;
+  return { status: "No iniciado", result: "", review_date: "", evidence: [], inferred_default: true, source: "human_reviews" };
 }
 function normalizedHumanReviewStatus(review) {
   const raw = String(review?.status || "").trim();
@@ -2635,7 +2621,7 @@ function automatedFindingCardHtml(finding) {
     <div class="finding-type">${escapeHtml(finding.type || "Hallazgo")}</div>
     <h3>${escapeHtml(finding.title || "Sin título")}</h3>
     <dl>
-      ${date ? `<div><dt>Fecha del aviso</dt><dd>${escapeHtml(date)}</dd></div>` : ""}
+      ${date ? `<div><dt>${finding.noticeDoi ? "Fecha del aviso" : "Fecha del evento"}</dt><dd>${escapeHtml(date)}</dd></div>` : ""}
       <div><dt>Fuente</dt><dd>${escapeHtml(finding.source || "Fuente no especificada")}</dd></div>
       ${finding.workDoi ? `<div><dt>DOI del artículo</dt><dd>${escapeHtml(finding.workDoi)}</dd></div>` : ""}
       ${finding.noticeDoi ? `<div><dt>DOI del aviso</dt><dd>${escapeHtml(finding.noticeDoi)}</dd></div>` : ""}

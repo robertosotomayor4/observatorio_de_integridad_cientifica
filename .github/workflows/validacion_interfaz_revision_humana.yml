@@ -1,0 +1,31 @@
+name: Validación interfaz y revisión humana
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verificar sintaxis de la interfaz
+        run: node --check assets/app.js
+
+      - name: Probar deduplicación de eventos
+        run: node tests/event_dedup.test.js
+
+      - name: Probar correcciones de presentación
+        run: node tests/presentation_corrections.test.js
+
+      - name: Renderizar fichas de regresión
+        run: node tests/render_regression.test.js

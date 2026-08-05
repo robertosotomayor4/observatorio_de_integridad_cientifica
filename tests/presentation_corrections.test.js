@@ -46,6 +46,21 @@ assert.strictEqual(
   "Example title"
 );
 
+// Regression: human_reviews.json is the only public authority for human review.
+const legacyMonitorReview = context.effectiveHumanReview({
+  qualitative_review_status: "Completed",
+  qualitative_review_result: "Monitor",
+  review_date: "2026-06-13",
+}, null);
+assert.strictEqual(legacyMonitorReview.status, "No iniciado");
+assert.strictEqual(legacyMonitorReview.review_date, "");
+const explicitHumanReview = {
+  status: "En proceso",
+  result: "",
+  review_date: "2026-08-01",
+  evidence: [],
+};
+assert.strictEqual(context.effectiveHumanReview({}, explicitHumanReview), explicitHumanReview);
 const cardWithReason = context.automatedFindingCardHtml({
   tone: "high",
   type: "Retractación",
@@ -60,6 +75,21 @@ const cardWithReason = context.automatedFindingCardHtml({
 assert(cardWithReason.includes("Motivo comunicado"));
 assert(cardWithReason.includes("Motivo verificado con espacios."));
 
+assert(cardWithReason.includes("Fecha del aviso"));
+// Regression: single-record events use event date, not notice date.
+const singleRecordCard = context.automatedFindingCardHtml({
+  tone: "high",
+  type: "Retiro",
+  title: "WITHDRAWN: Example title",
+  date: "2023-04",
+  source: "Editorial / Crossref",
+  workDoi: "10.1000/single-record",
+  noticeDoi: "",
+  reason: "",
+  url: "https://doi.org/10.1000/single-record",
+});
+assert(singleRecordCard.includes("Fecha del evento"));
+assert(!singleRecordCard.includes("Fecha del aviso"));
 const cardWithoutReason = context.automatedFindingCardHtml({
   tone: "high",
   type: "Retractación",

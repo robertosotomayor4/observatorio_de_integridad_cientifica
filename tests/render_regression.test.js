@@ -61,6 +61,11 @@ assert((acta.match(/No iniciado/g) || []).length <= 3, "El estado humano no debe
 const currentProblems = render("J00113840");
 assert(currentProblems.includes("Se localizaron 5 eventos editoriales prioritarios"));
 assert.strictEqual((currentProblems.match(/class="automated-finding high"/g) || []).length, 5);
+// Regression: automated priority does not start a human review.
+assert(currentProblems.includes("<strong>No iniciado</strong>"));
+assert(!currentProblems.includes("<strong>En proceso</strong>"));
+assert(currentProblems.includes("<dt>Fecha del aviso</dt>"));
+assert(currentProblems.includes("<dt>Fecha del evento</dt>"));
 
 const biotech = render("J2190572X");
 assert(biotech.includes("Sin hallazgos"));
