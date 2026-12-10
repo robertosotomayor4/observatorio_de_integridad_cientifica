@@ -17,7 +17,7 @@ const rows = [
   ["J20133294", "452ºF", "2013-3294", "452ºF 2013-3294"],
   ["JTEST", "Revista de Educación", "", "Revista de Educación alias histórico"]
 ];
-const catalog = search.hydrate(fields, rows);
+const catalog = Array.from(search.hydrate(fields, rows));
 search.STATE.catalog = catalog;
 search.STATE.loaded = true;
 const [acta, supplement, civil, numeric, alias] = catalog;
