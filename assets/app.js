@@ -64,6 +64,12 @@ function bindEvents() {
   });
 
   $.query.addEventListener("keydown", event => {
+    // Do not select a stale suggestion for a newly typed complete ISSN.
+    if (event.key === "Enter" && issnSearchQuery($.query.value).length === 8 &&
+        STATE.suggestions.some(journal => !matches(journal, $.query.value))) {
+      clearTimeout(suggestTimer);
+      renderSuggestions();
+    }
     if ($.suggestions.hidden || !STATE.suggestions.length) {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -122,7 +128,10 @@ function hydrate(fields, rows) {
     fields.forEach((field, index) => journal[field] = values[index] ?? "");
     journal._search = normalize(journal.search_text);
     journal._title = normalize(journal.preferred_title);
-    journal._issn = normalizeIssn(journal.issns);
+    journal._issns = String(journal.issns || "")
+      .split(/[;,]+/)
+      .map(normalizeIssn)
+      .filter(issn => /^[0-9]{7}[0-9X]$/.test(issn));
     return journal;
   });
 }
@@ -140,6 +149,14 @@ function normalizeIssn(value) {
   return String(value || "").toUpperCase().replace(/[^0-9X]/g, "");
 }
 
+// Treat numeric ISSN queries separately from title/alias text.
+function issnSearchQuery(value) {
+  const raw = String(value || "").trim();
+  if (!/^[0-9][0-9\s-]*[Xx]?$/.test(raw)) return "";
+  const query = normalizeIssn(raw);
+  return query.length >= 4 && query.length <= 8 ? query : "";
+}
+
 function validQuery(value) {
   return normalize(value).replaceAll(" ", "").length >= 3 || normalizeIssn(value).length >= 4;
 }
@@ -147,15 +164,16 @@ function validQuery(value) {
 function matches(journal, query) {
   const normalized = normalize(query);
   const tokens = normalized.split(/\s+/).filter(Boolean);
-  const issnQuery = normalizeIssn(query);
-  return (issnQuery.length >= 4 && journal._issn.includes(issnQuery)) ||
-    (tokens.length && tokens.every(token => journal._search.includes(token)));
+  const issnQuery = issnSearchQuery(query);
+  if (issnQuery.length === 8) return journal._issns.includes(issnQuery);
+  if (issnQuery) return journal._issns.some(issn => issn.includes(issnQuery));
+  return tokens.length && tokens.every(token => journal._search.includes(token));
 }
 
 function matchRank(journal, query) {
   const normalized = normalize(query);
-  const issnQuery = normalizeIssn(query);
-  if (issnQuery.length === 8 && journal._issn.includes(issnQuery)) return 0;
+  const issnQuery = issnSearchQuery(query);
+  if (issnQuery.length === 8 && journal._issns.includes(issnQuery)) return 0;
   if (journal._title === normalized) return 1;
   if (journal._title.startsWith(normalized)) return 2;
   return 3;
@@ -218,11 +236,11 @@ function hideSuggestions() {
 
 function exactMatch(value) {
   const title = normalize(value);
-  const issnValue = normalizeIssn(value);
-  return STATE.catalog.find(journal =>
-    journal._title === title ||
-    (issnValue.length === 8 && journal._issn.includes(issnValue))
-  );
+  const issnValue = issnSearchQuery(value);
+  if (issnValue.length === 8) {
+    return STATE.catalog.find(journal => journal._issns.includes(issnValue));
+  }
+  return STATE.catalog.find(journal => journal._title === title);
 }
 
 async function selectJournal(journal, options = {}) {
