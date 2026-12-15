@@ -2190,3 +2190,48 @@ footer { background: #102d46; }
   .chart-context-note { margin-left: 12px; margin-right: 12px; }
   .human-evidence-card footer .human-evidence-source { flex-wrap: wrap; }
 }
+
+/* Revisión humana completada sin hallazgos: evidencias que sustentan la conclusión.
+   Solo se aplica a la lista inmediatamente posterior al resumen humano favorable. */
+.human-review-overview.no-findings + .human-evidence-list .human-evidence-card {
+  border-color: #82b99c;
+  background: #f1faf5;
+}
+.human-review-overview.no-findings + .human-evidence-list .human-evidence-kicker {
+  color: #17623d;
+}
+.human-review-overview.no-findings + .human-evidence-list .human-evidence-assessment {
+  border-color: #82b99c;
+  background: #eef9f3;
+  color: #17623d;
+}
+.human-review-overview.no-findings + .human-evidence-list .human-evidence-card footer {
+  border-top-color: #c5e1d1;
+}
+
+/* En móviles muy estrechos, permitir el ajuste de identificadores y fuentes
+   largos, sin recortar ni ocultar contenido. Exclusivo de Sin hallazgos. */
+@media (max-width: 360px) {
+  .human-review-overview.no-findings + .human-evidence-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .human-review-overview.no-findings + .human-evidence-list .human-evidence-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .human-review-overview.no-findings + .human-evidence-list .human-evidence-card header,
+  .human-review-overview.no-findings + .human-evidence-list .human-evidence-card footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .human-review-overview.no-findings + .human-evidence-list .human-evidence-assessment {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .human-review-overview.no-findings + .human-evidence-list .human-evidence-card footer .human-evidence-source-value {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .human-review-conclusion.no-findings {
+    overflow-wrap: anywhere;
+  }
+}

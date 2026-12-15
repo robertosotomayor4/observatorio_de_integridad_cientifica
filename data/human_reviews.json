@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-07-23",
+  "updated_at": "2026-12-14",
   "records": {
     "J23321091": {
       "journal_id": "J23321091",
@@ -60,6 +60,66 @@
       "next_review": "",
       "methodology_version": "1.0",
       "evidence": []
+    },
+    "J00015385": {
+      "journal_id": "J00015385",
+      "issn": "0001-5385",
+      "status": "Culminada",
+      "result": "Sin hallazgos",
+      "review_date": "2026-08-29",
+      "public_summary": "Se verificaron dos eventos editoriales asociados a artículos de Acta Cardiologica: una expresión de preocupación y una retractación. En ambos casos, la revista y los editores hicieron visible el problema y aplicaron medidas formales para advertir o corregir el registro científico. Adicionalmente, se detectó una inconsistencia menor de metadatos en OpenAlex sobre la identificación de la revista, registrada como control de calidad de datos y sin impacto en la evaluación editorial. Con la evidencia revisada, no se identificaron malas prácticas atribuibles a la revista o a su equipo editorial.",
+      "next_review": "2027-08-29",
+      "methodology_version": "1.0",
+      "evidence": [
+        {
+          "category": "Respuesta editorial ante evento – Expresión de preocupación",
+          "finding": "El artículo «Usefulness of real-time three-dimensional echocardiography to quantify global left ventricular function and mechanical dyssynchrony after heart transplantation» (DOI 10.1080/ac.66.3.2114137), publicado en 2011, recibió una expresión formal de preocupación. Los editores y el publisher indicaron que se habían planteado dudas sobre el cumplimiento de la Declaración de Helsinki, la Declaración de Estambul y orientaciones de la OMS/WMA en relación con el origen de los órganos trasplantados descritos en el estudio. La revista intentó contactar repetidamente a los autores y a sus instituciones para aclarar el origen de los órganos, pero no obtuvo respuesta. Ante la imposibilidad de resolver las dudas, publicó una Expression of Concern para advertir a los lectores y señaló que actualizaría el registro si recibía nueva información. PubMed confirma la relación entre el aviso y el artículo original mediante la relación ExpressionOfConcernFor. La actuación editorial se considera adecuada: el evento se conserva por su relevancia a nivel del artículo, pero la respuesta de la revista fue transparente y coherente con el uso de expresiones de preocupación recomendado por COPE cuando existen dudas significativas aún no resueltas.",
+          "source": "Taylor & Francis / PubMed / COPE",
+          "url": "https://doi.org/10.1080/00015385.2020.1751978\nhttps://pubmed.ncbi.nlm.nih.gov/32284018/\nhttps://pubmed.ncbi.nlm.nih.gov/21744707/\nhttps://publicationethics.org/guidance/guideline/expressions-concern",
+          "consulted_date": "2026-08-29",
+          "assessment": "Respuesta editorial adecuada",
+          "visibility": "Pública"
+        },
+        {
+          "category": "Respuesta editorial ante evento – Retractación",
+          "finding": "Se confirmó la retractación del artículo «Two dimensional speckle tracking echocardiography detects cardiac allograft stage III vasculopathy in recipients of heart transplants with preserved systolic function» (DOI 10.1080/00015385.2020.1800963), mediante el aviso DOI 10.1080/00015385.2021.1963067. El aviso señala que Karolinska Institutet confirmó que el autor correspondiente no estaba ni había estado afiliado a esa institución, aunque esta aparecía en el artículo como fuente de financiación y de aprobación ética. Los editores también intentaron verificar la autoría de los coautores y solicitaron explicaciones al autor correspondiente, sin obtener una respuesta satisfactoria. Ante la imposibilidad de verificar elementos esenciales de integridad del trabajo, la revista retractó el artículo, informó al autor y mantuvo el registro en línea claramente marcado como retractado. PubMed identifica el artículo como Retracted Publication y enlaza el aviso de retractación. Retraction Watch documentó que el mismo autor estaba involucrado en numerosos trabajos publicados en revistas de distintos publishers, lo que aporta contexto y evita atribuir automáticamente el problema a una práctica sistemática de Acta Cardiologica. COPE señala que la finalidad principal de una retractación es corregir la literatura y preservar su integridad. La actuación editorial se valora, por tanto, como una respuesta adecuada al problema detectado.",
+          "source": "Taylor & Francis / PubMed / Retraction Watch / COPE",
+          "url": "https://doi.org/10.1080/00015385.2021.1963067\nhttps://pubmed.ncbi.nlm.nih.gov/34402754/\nhttps://pubmed.ncbi.nlm.nih.gov/32731843/\nhttps://retractionwatch.com/2021/08/19/meet-the-alleged-brain-surgeon-who-squats-on-domains-punks-journals-and-listed-wolf-blitzer-as-a-co-author/\nhttps://publicationethics.org/guidance/guideline/retraction-guidelines",
+          "consulted_date": "2026-08-29",
+          "assessment": "Respuesta editorial adecuada",
+          "visibility": "Pública"
+        }
+      ]
+    },
+    "J09671994": {
+      "journal_id": "J09671994",
+      "issn": "0967-1994",
+      "status": "Culminada",
+      "result": "Sin hallazgos",
+      "review_date": "2026-12-14",
+      "public_summary": "Se analizaron dos retractaciones de la revista Zygote, publicadas en 2016 y 2025.\n\nLa primera corresponde a un estudio de 2015 sobre el desarrollo de folículos ováricos. Según el aviso oficial, una investigación editorial detectó que el artículo reproducía partes sustanciales de dos trabajos publicados previamente, en 2006 y 2012. El editor jefe decidió retractarlo después de investigar el caso siguiendo las pautas del Comité de Ética de Publicación (COPE).\n\nLa segunda corresponde a un estudio sobre la diferenciación de células madre que dan origen a espermatozoides en ratones. La editorial informó que una imagen coincidía con otra publicada anteriormente por parte del mismo equipo y que, además, existían imágenes repetidas dentro del propio artículo que supuestamente representaban grupos experimentales diferentes. Se informó a los autores, que solicitaron una corrección; sin embargo, el editor jefe y la editorial consideraron que los problemas impedían confiar en el artículo, por lo que lo retractaron.\n\nEn ambos casos, la revista hizo pública la explicación de las retractaciones y tomó medidas para corregir el registro científico. En los dos eventos examinados no se identificaron evidencias adicionales que permitan atribuir malas prácticas a la revista o a su equipo editorial. Esta evaluación se limita a los eventos revisados y no constituye una certificación de integridad de la revista.",
+      "next_review": "2027-12-14",
+      "methodology_version": "1.1",
+      "evidence": [
+        {
+          "category": "Respuesta editorial ante evento – Retractación",
+          "finding": "EV-A4F3D303E8 | DOI artículo: 10.1017/s0967199415000362 | DOI aviso: 10.1017/s0967199416000010\nEl editor jefe informó de una investigación conforme a COPE que detectó reproducción sustancial de dos artículos publicados previamente, de 2006 y 2012. Se publicó retractación formal el 18/01/2016.",
+          "source": "Cambridge University Press / PubMed",
+          "url": "https://doi.org/10.1017/s0967199416000010\nhttps://pubmed.ncbi.nlm.nih.gov/26228242/",
+          "consulted_date": "2026-12-14",
+          "assessment": "Respuesta editorial adecuada",
+          "visibility": "Pública"
+        },
+        {
+          "category": "Respuesta editorial ante evento – Retractación",
+          "finding": "EV-484FAD6E70 | DOI artículo: 10.1017/s096719942300062x | DOI aviso: 10.1017/s0967199425100063\nEl aviso declara una coincidencia de imagen con una publicación anterior y dos coincidencias internas entre imágenes que representaban grupos experimentales diferentes. Se informó a los autores, quienes solicitaron corrección; editor y editorial perdieron confianza en los datos y retractaron. Aviso publicado en línea el 08/07/2025.",
+          "source": "Cambridge University Press / PubMed",
+          "url": "https://doi.org/10.1017/s0967199425100063\nhttps://pubmed.ncbi.nlm.nih.gov/38149356/\nhttps://pubmed.ncbi.nlm.nih.gov/40624593/",
+          "consulted_date": "2026-12-14",
+          "assessment": "Respuesta editorial adecuada",
+          "visibility": "Pública"
+        }
+      ]
     }
   }
 }

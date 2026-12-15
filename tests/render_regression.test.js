@@ -46,12 +46,29 @@ function render(journalId) {
   if (openalex) complementary.openalex = openalex;
   return context.journalHtml(journal, detail, Object.keys(complementary).length ? complementary : null, humans[journalId] || null);
 }
+// Approved completed reviews: public summary, evidence and independent links.
+function assertCompletedNoFindings(journalId, html, expectedLinks) {
+  const record = humans[journalId];
+  assert.strictEqual(record.status, "Culminada");
+  assert.strictEqual(record.result, "Sin hallazgos");
+  assert(html.includes('<span class="section-result-badge positive">Sin hallazgos</span>'));
+  assert(html.includes('<strong>Revisión humana:</strong> Sin hallazgos'));
+  const section = html.match(/<section class="journal-section qualitative-human-section">[\s\S]*?<\/section>/)[0];
+  assert(section.includes("Conclusión de la revisión humana"));
+  assert(section.includes(context.multilineHtml(record.public_summary)));
+  assert.strictEqual((section.match(/class="human-evidence-card"/g) || []).length, 2);
+  const links = [...section.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]);
+  assert.strictEqual(links.length, expectedLinks);
+  assert.deepStrictEqual(links, record.evidence.flatMap(item =>
+    item.url.split(/\r?\n/).map(url => context.escapeHtml(url.trim()))));
+  assert(!section.includes("No iniciado"));
+}
 const acta = render("J00015385");
 assert(acta.includes("Se localizaron 2 eventos editoriales prioritarios: 1 retractación y 1 expresión de preocupación"));
 assert(acta.includes("Usefulness of real-time three-dimensional echocardiography"));
 assert.strictEqual((acta.match(/class="automated-finding high"/g) || []).length, 2);
 assert(!acta.includes("No iniciado No iniciado"));
-assert((acta.match(/No iniciado/g) || []).length <= 3, "El estado humano no debe repetirse indefinidamente");
+assertCompletedNoFindings("J00015385", acta, 9);
 const currentProblems = render("J00113840");
 assert(currentProblems.includes("Se localizaron 5 eventos editoriales prioritarios"));
 assert.strictEqual((currentProblems.match(/class="automated-finding high"/g) || []).length, 5);
@@ -68,8 +85,7 @@ assert(!biotech.includes("Sin hallazgos en la revisión humana"));
 assert(!biotech.includes("No iniciado No iniciado"));
 
 const zygote = render("J09671994");
-assert(zygote.includes("No iniciado"));
-assert((zygote.match(/No iniciado/g) || []).length <= 3);
+assertCompletedNoFindings("J09671994", zygote, 5);
 
 const f452 = render("J20133294");
 assert(f452.includes("No requiere por ahora"));

@@ -384,7 +384,7 @@ async function loadHumanReviews() {
 
   STATE.humanReviewsPromise = (async () => {
     try {
-      const response = await fetch("data/human_reviews.json");
+      const response = await fetch("data/human_reviews.json", { cache: "no-cache" });
       if (!response.ok) throw new Error("human-reviews-json");
       const payload = await response.json();
       STATE.humanReviews = payload.records || {};
@@ -2168,7 +2168,7 @@ function qualitativeHtml(review) {
       { label: "Fecha de revisión", value: reviewDate }
     ], tone);
 
-    if (!observed) return overview;
+    if (!observed && !noFindings) return overview;
 
     const evidence = Array.isArray(review?.evidence)
       ? review.evidence.filter(item => item.visibility === "Pública")
@@ -2177,9 +2177,9 @@ function qualitativeHtml(review) {
     return `${overview}
       ${evidence.length ? `<div class="human-evidence-list">${evidence.map(humanEvidenceCardHtml).join("")}</div>` : ""}
       ${review?.public_summary ? `
-        <div class="human-review-conclusion observed">
+        <div class="human-review-conclusion ${observed ? "observed" : "no-findings"}">
           <h3>Conclusión de la revisión humana</h3>
-          <p>${escapeHtml(review.public_summary)}</p>
+          <p>${multilineHtml(review.public_summary)}</p>
         </div>` : ""}`;
   }
 
@@ -2202,9 +2202,13 @@ function qualitativeHtml(review) {
 }
 
 function humanEvidenceCardHtml(item) {
-  const sourceLink = item.url
-    ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.source || "Consultar fuente")}</a>`
-    : escapeHtml(item.source || "Fuente no indicada");
+  const links = [...new Set(String(item.url || "").split(/\r?\n/).map(url => url.trim()).filter(url => { try { const parsed = new URL(url); return ["https:", "http:"].includes(parsed.protocol); } catch { return false; } }))];
+  const source = escapeHtml(item.source || "Consultar fuente");
+  const sourceLink = links.length === 1
+    ? `<a href="${escapeHtml(links[0])}" target="_blank" rel="noopener">${source}</a>`
+    : links.length > 1
+      ? `${source} (${links.map((url, i) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">Enlace ${i + 1}</a>`).join(" · ")})`
+      : escapeHtml(item.source || "Fuente no indicada");
   const consulted = item.consulted_date ? formatPublicDate(item.consulted_date) : "";
   return `
     <article class="human-evidence-card">
