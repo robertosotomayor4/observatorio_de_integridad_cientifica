@@ -2191,6 +2191,8 @@ footer { background: #102d46; }
   .human-evidence-card footer .human-evidence-source { flex-wrap: wrap; }
 }
 
+.e6-note{margin:16px 0;padding:14px 18px;border-left:4px solid #146761;background:#eaf5f4;color:#143c43;line-height:1.55;overflow-wrap:anywhere}.e6-note p{margin:.3em 0 0}
+
 /* Revisión humana completada sin hallazgos: evidencias que sustentan la conclusión.
    Solo se aplica a la lista inmediatamente posterior al resumen humano favorable. */
 .human-review-overview.no-findings + .human-evidence-list .human-evidence-card {

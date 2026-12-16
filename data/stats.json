@@ -1,27 +1,29 @@
 {
   "version": "1.0",
-  "generated_at": "2026-07-10T20:38:52+00:00",
-  "total_journals": 61806,
+  "generated_at": "2026-12-13T01:20:52+00:00",
+  "total_journals": 62715,
   "quantitative_counts": {
-    "Not applicable": 29262,
-    "Limited data": 10709,
-    "No quantitative signals": 20537,
-    "Moderate alert": 1270,
-    "High alert": 28
+    "Not applicable": 29900,
+    "Limited data": 11070,
+    "No quantitative signals": 20412,
+    "Moderate alert": 1302,
+    "High alert": 31
   },
   "official_counts": {
-    "No documented removal": 58515,
-    "Current removal": 3059,
-    "Historical removal": 232
+    "No documented removal": 59127,
+    "Current removal": 3338,
+    "Historical removal": 222,
+    "Pending verification": 28
   },
   "current_source_counts": {
-    "DOAJ": 22875,
-    "WoS": 22946,
-    "Scopus": 29901
+    "Scopus": 30165,
+    "WoS": 22980,
+    "DOAJ": 23578
   },
   "qualitative_counts": {
-    "Not performed": 61781,
-    "Completed": 25
+    "Not performed": 62713,
+    "No requiere por ahora": 1,
+    "Culminada": 1
   },
   "areas": [
     "Agricultural and Biological Sciences",
@@ -57,20 +59,7 @@
     "2025",
     "2024",
     "2023",
-    "2022",
-    "2021",
-    "2020",
-    "2019",
-    "2018",
-    "2017",
-    "2016",
-    "2015",
-    "2014",
-    "2013",
-    "2012",
-    "2011",
-    "2010",
-    "2009"
+    "2022"
   ],
   "reason_groups": [
     "Cese de publicación",
@@ -82,11 +71,11 @@
     "Sitio web no disponible o inválido"
   ],
   "source_coverage": {
-    "Scopus": "Listas de fuentes, aceptadas y descontinuadas disponibles en el paquete institucional, marzo de 2026.",
-    "Web of Science": "Listas vigentes y cambios históricos disponibles hasta abril de 2026.",
-    "DOAJ": "Listado vigente y change log disponibles hasta junio de 2026.",
-    "SCImago": "Series históricas 2016–2025.",
-    "InCites": "Series históricas 2016–2025."
+    "Scopus": "Listados institucionales de octubre de 2026.",
+    "Web of Science": "Cuatro colecciones y cambios documentados hasta noviembre de 2026.",
+    "DOAJ": "Listado del 09/11/2026 y registro de cambios hasta el 09/12/2026.",
+    "SCImago": "Serie 2016–2025 con actualización de 2025.",
+    "InCites": "Serie 2016–2025, exportación del 12/12/2026, dataset del 11/12/2026 y cobertura WoS al 22/11/2026."
   },
-  "wos_historical_noncurrent_alerts": 988
+  "wos_historical_noncurrent_alerts": 1019
 }

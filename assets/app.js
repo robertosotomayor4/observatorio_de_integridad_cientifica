@@ -1,5 +1,6 @@
 "use strict";
 
+const E6 = {"block": {"JT4DAB58E9E54B": "Evento DOAJ sin ISSN. Su atribución sigue pendiente.", "JT88071A316179": "Evento DOAJ sin ISSN. Su atribución sigue pendiente.", "JT9D2D24A28946": "Evento DOAJ sin ISSN. Su atribución sigue pendiente.", "J22272917": "La ficha combina dos títulos. Sus identificadores y eventos requieren conciliación.", "J21698767": "Actas de congreso fuera del alcance de la evaluación de revistas."}, "notes": {"J00333077": "En marzo de 2026 Scopus consignó dos motivos para la misma fuente. En octubre conservó solo el cambio de política. La fuente figura inactiva.", "J02537214": "En marzo de 2026 Scopus consignó dos motivos para la misma fuente. En octubre conservó solo el cambio de política. La fuente figura inactiva.", "J17418984": "En marzo de 2026 Scopus consignó dos motivos para la misma fuente. En octubre conservó solo el cambio de política. La fuente figura inactiva.", "J19351232": "En marzo de 2026 Scopus consignó dos motivos para la misma fuente. En octubre conservó solo el cambio de política. La fuente figura inactiva.", "J20514883": "En marzo de 2026 Scopus consignó dos motivos para la misma fuente. En octubre conservó solo el cambio de política. La fuente figura inactiva.", "J25870130": "En marzo de 2026 Scopus consignó dos motivos para la misma fuente. En octubre conservó solo el cambio de política. La fuente figura inactiva.", "J26334828": "En marzo de 2026 Scopus consignó dos motivos para la misma fuente. En octubre conservó solo el cambio de política. La fuente figura inactiva.", "J27523829": "En marzo de 2026 Scopus consignó dos motivos para la misma fuente. En octubre conservó solo el cambio de política. La fuente figura inactiva.", "J00456152": "La descontinuación consta en marzo y octubre de 2026. Los identificadores de ambos listados de Scopus requieren conciliación. El evento queda separado de esta ficha.", "J02675978": "La descontinuación consta en marzo y octubre de 2026. Los identificadores de ambos listados de Scopus requieren conciliación. El evento queda separado de esta ficha.", "J18490336": "La descontinuación consta en marzo y octubre de 2026. Los identificadores de ambos listados de Scopus requieren conciliación. El evento queda separado de esta ficha.", "J19622287": "La descontinuación consta en marzo y octubre de 2026. Los identificadores de ambos listados de Scopus requieren conciliación. El evento queda separado de esta ficha.", "J19970854": "La descontinuación consta en marzo y octubre de 2026. Los identificadores de ambos listados de Scopus requieren conciliación. El evento queda separado de esta ficha.", "J20772181": "La descontinuación consta en marzo y octubre de 2026. Los identificadores de ambos listados de Scopus requieren conciliación. El evento queda separado de esta ficha.", "J10702202": "Scopus registra la aceptación en octubre de 2026 en su lista de títulos en proceso de incorporación. La cobertura activa sigue sin confirmarse.", "J27068382": "Scopus registra la aceptación en octubre de 2026 en su lista de títulos en proceso de incorporación. La cobertura activa sigue sin confirmarse.", "J02762374": "SCImago muestra un aumento de producción en 2025, año incluido en la cobertura. Scopus consigna 2026 como año final. La señal se refiere al periodo cubierto.", "J24761508": "SCImago muestra un aumento de producción en 2025, año incluido en la cobertura. Scopus consigna 2026 como año final. La señal se refiere al periodo cubierto.", "J0377015X": "La fila de descontinuación de marzo ya no figura en octubre de 2026. La fuente permanece inactiva en Scopus.", "J23473983": "La fila de descontinuación de marzo ya no figura en octubre de 2026. La fuente permanece inactiva en Scopus.", "J0307661X": "El informe de WoS de 2025 figura en ambos paquetes y registra un retiro de producción en AHCI. La vigencia del retiro requiere verificación.", "J02568411": "El alta de Saga en DOAJ usa otro ISSN. No se ha vinculado a esta revista. La serie bibliométrica es insuficiente.", "J2979191X": "DOAJ registró un retiro por transferencia editorial el 30 de noviembre de 2026, después del listado del 9 de noviembre.", "J30689589": "WoS documenta la continuación de Journal of Addictions Nursing en agosto de 2026. Las series del título anterior permanecen separadas.", "J17533171": "La serie agrupa dos variantes de título con los mismos ISSN. Falta comprobar si comparten documentos.", "J15983560": "MDPI · ISSN 2073-4433. Las series de Atmosphere-Korea se presentan por separado.", "J15983560_KR": "Korean Meteorological Society · ISSN 1598-3560 y 2288-3266. Esta ficha conserva su propia serie de InCites.", "J00015385": "El identificador del suplemento se excluye del emparejamiento. La composición de los agregados de SCImago requiere confirmación.", "J23146133": "WoS registró la salida de SCIE en 2023 y la aceptación en ESCI en 2024. El listado consultado confirma ESCI.", "J00028320": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J07975538": "El retiro de DOAJ consta en ambos registros de cambios. La atribución o la vigencia del evento sigue en revisión.", "J10783466": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J13020943": "El retiro de DOAJ consta en ambos registros de cambios. La atribución o la vigencia del evento sigue en revisión.", "J13870874": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J15926117": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J16084306": "El retiro de DOAJ consta en ambos registros de cambios. La atribución o la vigencia del evento sigue en revisión.", "J17535654": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J17948886": "El retiro de DOAJ consta en ambos registros de cambios. La atribución o la vigencia del evento sigue en revisión.", "J18570461": "El retiro de DOAJ consta en ambos registros de cambios. La atribución o la vigencia del evento sigue en revisión.", "J19380283": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J20071191": "El retiro de DOAJ consta en ambos registros de cambios. La atribución o la vigencia del evento sigue en revisión.", "J20468954": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J20548923": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J21585571": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J22002359": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J22471537": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista.", "J22526404": "El retiro de DOAJ consta en ambos registros de cambios. La atribución o la vigencia del evento sigue en revisión.", "J22526617": "El retiro de DOAJ consta en ambos registros de cambios. La atribución o la vigencia del evento sigue en revisión.", "J23592087": "El retiro de DOAJ consta en ambos registros de cambios. La atribución o la vigencia del evento sigue en revisión.", "J24448656": "El retiro de DOAJ consta en ambos registros de cambios. La atribución o la vigencia del evento sigue en revisión.", "J25217194": "La cobertura limita la interpretación. En 2025 ninguna de las dos fuentes alcanzó 50 documentos. La ausencia de señales no acredita la integridad de la revista."}, "conf": ["J00456152", "J02675978", "J18490336", "J19622287", "J19970854", "J20772181"], "acc": ["J10702202", "J27068382"]};
 const STATE = {
   catalog: [],
   details: new Map(),
@@ -64,9 +65,11 @@ function bindEvents() {
   });
 
   $.query.addEventListener("keydown", event => {
-    // Do not select a stale suggestion for a newly typed complete ISSN.
-    if (event.key === "Enter" && issnSearchQuery($.query.value).length === 8 &&
-        STATE.suggestions.some(journal => !matches(journal, $.query.value))) {
+    if (event.key === "Escape") {
+      hideSuggestions();
+      return;
+    }
+    if (event.key === "Enter" && STATE.suggestionQuery !== $.query.value.trim()) {
       clearTimeout(suggestTimer);
       renderSuggestions();
     }
@@ -87,9 +90,12 @@ function bindEvents() {
       setActiveSuggestion(Math.max(STATE.activeSuggestion - 1, 0));
     } else if (event.key === "Enter") {
       event.preventDefault();
-      selectJournal(STATE.suggestions[Math.max(STATE.activeSuggestion, 0)]);
-    } else if (event.key === "Escape") {
-      hideSuggestions();
+      if (STATE.activeSuggestion >= 0) selectJournal(STATE.suggestions[STATE.activeSuggestion]);
+      else if (STATE.suggestions.length === 1) selectJournal(STATE.suggestions[0]);
+      else {
+        const exact = exactMatch($.query.value);
+        if (exact) selectJournal(exact);
+      }
     }
   });
 
@@ -105,14 +111,23 @@ function bindEvents() {
   });
 }
 
+async function decodeGzipJson(response) {
+  if (typeof window.DecompressionStream === "function") {
+    const backup = typeof window.pako?.ungzip === "function" ? response.clone() : null;
+    try { return await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json(); }
+    catch (error) { if (!backup) throw error; response = backup; }
+  }
+  if (typeof window.pako?.ungzip !== "function") throw new Error("gzip-decoder-unavailable");
+  return JSON.parse(window.pako.ungzip(new Uint8Array(await response.arrayBuffer()), { to: "string" }));
+}
+
 async function loadCatalog() {
   if (location.protocol === "file:") throw new Error("local-file");
-  if ("DecompressionStream" in window) {
+  if (typeof window.DecompressionStream === "function" || typeof window.pako?.ungzip === "function") {
     try {
       const response = await fetch("data/catalog.json.gz");
       if (!response.ok) throw new Error("catalog-gzip");
-      const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-      return await new Response(stream).json();
+      return await decodeGzipJson(response);
     } catch (error) {
       console.warn("Se usará el catálogo sin compresión.", error);
     }
@@ -122,16 +137,36 @@ async function loadCatalog() {
   return response.json();
 }
 
+// D4: separate journal search from the event deduplication rules.
+function searchKey(value) {
+  return String(value || "").toLowerCase().normalize("NFD")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+}
+
 function hydrate(fields, rows) {
+  STATE.byIssn = new Map();
+  STATE.byTitle = new Map();
+  STATE.byAlias = new Map();
+  function add(map, key, journal) {
+    if (!key) return;
+    if (!map.has(key)) map.set(key, new Set());
+    map.get(key).add(journal);
+  }
   return rows.map(values => {
     const journal = {};
     fields.forEach((field, index) => journal[field] = values[index] ?? "");
-    journal._search = normalize(journal.search_text);
-    journal._title = normalize(journal.preferred_title);
+    if (E6.block[journal.journal_id]) return journal;
+    journal._search = searchKey(journal.search_text);
+    journal._title = searchKey(journal.preferred_title);
+    journal._aliases = new Set(String(journal.title_aliases || "").split(" | ").map(searchKey).filter(Boolean));
+    add(STATE.byTitle, journal._title, journal);
+    for (const alias of journal._aliases) add(STATE.byAlias, alias, journal);
     journal._issns = String(journal.issns || "")
       .split(/[;,]+/)
       .map(normalizeIssn)
       .filter(issn => /^[0-9]{7}[0-9X]$/.test(issn));
+    for (const code of journal._issns) add(STATE.byIssn, code, journal);
     return journal;
   });
 }
@@ -158,39 +193,56 @@ function issnSearchQuery(value) {
 }
 
 function validQuery(value) {
-  return normalize(value).replaceAll(" ", "").length >= 3 || normalizeIssn(value).length >= 4;
+  const key = searchKey(value);
+  return Boolean(key && (Array.from(key.replaceAll(" ", "")).length >= 3 ||
+    STATE.byTitle?.has(key) || STATE.byAlias?.has(key)));
+}
+
+function searchTerms(query) {
+  const key = searchKey(query);
+  return {key, tokens: key.split(/\s+/).filter(Boolean), code: issnSearchQuery(query)};
+}
+
+function matchTerms(journal, {key, tokens, code}) {
+  if (code.length === 8) return journal._issns.includes(code);
+  if (code) return journal._issns.some(x => x.includes(code)) ||
+    journal._title === key || journal._aliases.has(key);
+  return tokens.length > 0 && tokens.every(t => journal._search.includes(t));
 }
 
 function matches(journal, query) {
-  const normalized = normalize(query);
-  const tokens = normalized.split(/\s+/).filter(Boolean);
-  const issnQuery = issnSearchQuery(query);
-  if (issnQuery.length === 8) return journal._issns.includes(issnQuery);
-  if (issnQuery) return journal._issns.some(issn => issn.includes(issnQuery));
-  return tokens.length && tokens.every(token => journal._search.includes(token));
+  return matchTerms(journal, searchTerms(query));
+}
+
+function rankTerms(journal, {key, code}) {
+  if (code.length === 8 && journal._issns.includes(code)) return 0;
+  if (journal._title === key) return 1;
+  if (journal._aliases.has(key)) return 2;
+  return journal._title.startsWith(key) ? 3 : 4;
 }
 
 function matchRank(journal, query) {
-  const normalized = normalize(query);
-  const issnQuery = issnSearchQuery(query);
-  if (issnQuery.length === 8 && journal._issns.includes(issnQuery)) return 0;
-  if (journal._title === normalized) return 1;
-  if (journal._title.startsWith(normalized)) return 2;
-  return 3;
+  return rankTerms(journal, searchTerms(query));
 }
 
 function renderSuggestions() {
   if (!STATE.loaded) return;
   const query = $.query.value.trim();
 
+  STATE.suggestionQuery = query;
   if (!validQuery(query)) {
+    STATE.suggestions = [];
     hideSuggestions();
     return;
   }
 
-  STATE.suggestions = STATE.catalog
-    .filter(journal => matches(journal, query))
-    .sort((a, b) => matchRank(a, query) - matchRank(b, query) || a.preferred_title.localeCompare(b.preferred_title, "es"))
+  const terms = searchTerms(query);
+  const candidates = terms.code.length === 8
+    ? Array.from(STATE.byIssn.get(terms.code) || [])
+    : STATE.catalog.filter(journal => !E6.block[journal.journal_id] && matchTerms(journal, terms));
+  STATE.suggestions = candidates
+    .sort((a,b) => rankTerms(a, terms) - rankTerms(b, terms) ||
+      a.preferred_title.localeCompare(b.preferred_title, "es"))
     .slice(0, 9);
 
   STATE.activeSuggestion = -1;
@@ -235,12 +287,14 @@ function hideSuggestions() {
 }
 
 function exactMatch(value) {
-  const title = normalize(value);
-  const issnValue = issnSearchQuery(value);
-  if (issnValue.length === 8) {
-    return STATE.catalog.find(journal => journal._issns.includes(issnValue));
-  }
-  return STATE.catalog.find(journal => journal._title === title);
+  const code = issnSearchQuery(value);
+  const key = searchKey(value);
+  if (!key || !STATE.loaded) return undefined;
+  const hits = code.length === 8 ? STATE.byIssn.get(code) :
+    (STATE.byTitle.get(key) || STATE.byAlias.get(key));
+  if (hits?.size !== 1) return undefined;
+  if (code && code.length < 8) return undefined;
+  return hits.values().next().value;
 }
 
 async function selectJournal(journal, options = {}) {
@@ -255,6 +309,12 @@ async function selectJournal(journal, options = {}) {
   $.journalContent.innerHTML = "";
 
   const url = new URL(location.href);
+  if (E6.block[journal.journal_id]) {
+    $.journalLoading.hidden=false;
+    $.journalContent.innerHTML='<article class="journal-sheet"><h1>Ficha en revisión</h1><p>'+escapeHtml(E6.block[journal.journal_id])+'</p></article>';
+    $.journalLoading.hidden=true;
+    return;
+  }
   url.searchParams.delete("q");
   url.searchParams.set("j", journal.journal_id);
   history.replaceState({}, "", url);
@@ -267,6 +327,7 @@ async function selectJournal(journal, options = {}) {
     ]);
     const detail = payload.journals[journal.journal_id] || { events: [], sjr: [], incites: [], sources: [] };
     const humanReview = humanReviews[journal.journal_id] || null;
+    if (STATE.selected !== journal) return;
     $.journalContent.innerHTML = journalHtml(journal, detail, complementary, humanReview);
     $.journalLoading.hidden = true;
     if (!options.noScroll) {
@@ -322,12 +383,11 @@ async function loadDetailChunk(chunk) {
 
   const promise = (async () => {
     let data;
-    if ("DecompressionStream" in window) {
+    if (typeof window.DecompressionStream === "function" || typeof window.pako?.ungzip === "function") {
       try {
         const response = await fetch(`data/details/${chunk}.json.gz`);
         if (!response.ok) throw new Error("detail-gzip");
-        const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-        data = await new Response(stream).json();
+        data = await decodeGzipJson(response);
       } catch (error) {
         data = await fetch(`data/details/${chunk}.json`).then(response => response.json());
       }
@@ -349,12 +409,11 @@ async function loadComplementaryData() {
   STATE.complementaryPromise = (async () => {
     try {
       let payload;
-      if ("DecompressionStream" in window) {
+      if (typeof window.DecompressionStream === "function" || typeof window.pako?.ungzip === "function") {
         try {
           const response = await fetch("data/complementary/pilot_integrated.json.gz");
           if (!response.ok) throw new Error("complementary-gzip");
-          const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-          payload = await new Response(stream).json();
+          payload = await decodeGzipJson(response);
         } catch (error) {
           const response = await fetch("data/complementary/pilot_integrated.json");
           if (!response.ok) throw new Error("complementary-json");
@@ -407,12 +466,11 @@ async function loadOpenAlexManifest() {
     const base = "data/openalex_full/manifest.json";
     try {
       let payload = null;
-      if ("DecompressionStream" in window) {
+      if (typeof window.DecompressionStream === "function" || typeof window.pako?.ungzip === "function") {
         try {
           const response = await fetch(`${base}.gz`);
           if (!response.ok) throw new Error("openalex-manifest-gzip");
-          const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-          payload = await new Response(stream).json();
+          payload = await decodeGzipJson(response);
         } catch (error) {
           const response = await fetch(base);
           if (response.ok) payload = await response.json();
@@ -455,12 +513,11 @@ async function loadOpenAlexShard(kind, chunk, manifest = null) {
     let payload = { records: {} };
     const base = `data/openalex_full/${kind}/${chunk}.json`;
     try {
-      if ("DecompressionStream" in window) {
+      if (typeof window.DecompressionStream === "function" || typeof window.pako?.ungzip === "function") {
         try {
           const response = await fetch(`${base}.gz`);
           if (!response.ok) throw new Error(`openalex-${kind}-gzip`);
-          const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-          payload = await new Response(stream).json();
+          payload = await decodeGzipJson(response);
         } catch (error) {
           const response = await fetch(base);
           if (response.ok) payload = await response.json();
@@ -498,6 +555,16 @@ function mergeOpenAlexRecords(...records) {
   return Object.keys(result).length ? result : null;
 }
 
+function activeOpenAlexRecord(core, enriched) {
+  if (!core) return null;
+  const sourceKey = value => String(value || "").split("/").filter(Boolean).at(-1) || "";
+  const sid = sourceKey(core.source?.id);
+  const usableEnriched = sid && sourceKey(enriched?.source_id) === sid ? enriched : null;
+  const record = mergeOpenAlexRecords(core, usableEnriched);
+  if (record.shared_source || ["C", "R", "N", "P"].includes(record.integration_mode)) record.retracted_works = null;
+  return record;
+}
+
 async function loadComplementaryForJournal(journal) {
   const manifest = await loadOpenAlexManifest();
   const [pilotRecords, corePayload, enrichedPayload] = await Promise.all([
@@ -509,12 +576,330 @@ async function loadComplementaryForJournal(journal) {
   const core = (corePayload.records || {})[journal.journal_id] || null;
   const enriched = (enrichedPayload.records || {})[journal.journal_id] || null;
   const output = { ...pilot };
-  const mergedOpenAlex = mergeOpenAlexRecords(pilot.openalex, core, enriched);
+  delete output.openalex;
+  const mergedOpenAlex = activeOpenAlexRecord(core, enriched);
   if (mergedOpenAlex) output.openalex = mergedOpenAlex;
   return Object.keys(output).length ? output : null;
 }
 
+const e38Text = {
+  "J00456152": [
+    "Fin de cobertura de Ceramurgia en 2003",
+    "La descontinuación que figura en Scopus corresponde a la revista que continuó esta publicación, Ceramurgia + Ceramica Acta. Su cobertura llegó hasta 2011.",
+    "Inactiva desde el fin de su cobertura",
+    "El editor distingue dos etapas. Ceramurgia utilizó el ISSN 0045-6152 y su sucesora, el 1970-0393."
+  ],
+  "J19700393": [
+    "Scopus dejó de cubrir esta revista",
+    "Ceramurgia + Ceramica Acta continuó a Ceramurgia con un ISSN distinto. Scopus registra cobertura de 2003 a 2011 y señala que dejó de indexarla.",
+    "Descontinuada · Cobertura hasta 2011",
+    ""
+  ],
+  "J02675978": [
+    "El ISSN de esta ficha requiere verificación",
+    "Para consultar Sapienza: International Journal of Interdisciplinary Studies, busca el ISSN 2675-9780. Scopus registra cobertura de 2020 a 2025 para esa revista y la señala como descontinuada.",
+    "Consultar el ISSN 2675-9780",
+    "El listado de descontinuaciones muestra 0267-5978. Tanto la ficha de Scopus como el artículo e25059 de 2025 indican 2675-9780."
+  ],
+  "J26759780": [
+    "Sapienza dejó de estar indexada en Scopus",
+    "Scopus registra cobertura de 2020 a 2025. El artículo e25059 que cita como referencia final lleva el ISSN 2675-9780 de esta revista, aunque el listado de descontinuaciones muestra un código distinto.",
+    "Descontinuada · Cobertura hasta 2025",
+    ""
+  ],
+  "J18490336": [
+    "La revista cambió de título durante la cobertura de Scopus",
+    "Scopus registra la fuente como descontinuada, con cobertura hasta 2017. El último artículo citado apareció bajo el título posterior, por lo que el registro no permite atribuir la baja exclusivamente al título de esta ficha.",
+    "Cobertura hasta 2017 · Cambio de título",
+    "En 2014, la revista cambió la palabra «povijest» por «historiju» en su título. Este ISSN corresponde a la edición electrónica de la etapa anterior."
+  ],
+  "J18457789": [
+    "La revista cambió de título durante la cobertura de Scopus",
+    "En 2014 el título pasó de «povijest» a «historiju». Scopus registra la fuente como descontinuada, con cobertura hasta 2017. El último artículo citado pertenece a la etapa posterior. Web of Science registra su cobertura por separado.",
+    "Cobertura hasta 2017 · Cambio de título",
+    ""
+  ],
+  "J19622287": [
+    "La cobertura de Scopus abarca distintas etapas de la revista",
+    "Scopus registra la fuente como descontinuada y señala 2017 como último año cubierto. El artículo citado se publicó después del cambio de título. Falta precisar a qué edición corresponde la baja.",
+    "Cobertura hasta 2017 · Edición en revisión",
+    "El ISSN 1962-2287 corresponde a Soins. Cadres de santé. En 2015 la publicación pasó a llamarse Soins. Cadres."
+  ],
+  "J01832980": [
+    "La cobertura de Scopus abarca distintas etapas de la revista",
+    "Scopus registra la fuente como descontinuada, con cobertura hasta 2017. Sus listados usan ISSN de distintas etapas. El artículo de referencia apareció en Soins Cadres en 2017 y falta precisar a qué edición corresponde la baja.",
+    "Cobertura hasta 2017 · Edición en revisión",
+    ""
+  ],
+  "J19970854": [
+    "¿A qué edición corresponde la baja en Scopus?",
+    "Scopus registra una descontinuación con cobertura hasta 2021. El artículo de ese año coincide con la referencia de Scopus, pero los ISSN de sus dos listados corresponden a registros distintos. No se ha confirmado que la baja corresponda a esta edición.",
+    "Edición en revisión · Cobertura de la fuente hasta 2021",
+    "El Portal ISSN registra el código 2587-6341 como cancelado. Esa cancelación se refiere al identificador y no acredita que la revista haya dejado de publicarse."
+  ],
+  "J2782358X": [
+    "¿A qué edición corresponde la baja en Scopus?",
+    "Scopus registra una fuente con cobertura hasta 2021 asociada a los ISSN de esta ficha. El listado de descontinuaciones usa otros códigos. Falta confirmar si la baja corresponde a esta edición. El cambio de título en Web of Science se registra por separado.",
+    "Edición en revisión · Cobertura de la fuente hasta 2021",
+    ""
+  ],
+  "J20772181": [
+    "Scopus dejó de cubrir esta revista",
+    "Scopus registra cobertura de 2009 a 2018 y señala que dejó de indexarla. El volumen que cita como referencia final no coincide con el archivo de la revista. Por eso no se identifica aquí un último artículo.",
+    "Descontinuada · Cobertura hasta 2018",
+    "El ISSN 2077-2181 identifica la edición electrónica y el 1994-7887, la impresa. International Journal of Environmental Science and Technology es otra revista."
+  ],
+  "J19947887": [
+    "Scopus dejó de cubrir esta revista",
+    "Scopus registra cobertura de 2009 a 2018 y señala que dejó de indexarla. El volumen final citado no coincide con el archivo editorial. Esta información también corresponde a la edición electrónica (2077-2181) y no a la revista cuyo título comienza por International.",
+    "Descontinuada · Cobertura hasta 2018",
+    ""
+  ]
+};
+const e38Expected = {"J19700393": ["C e Ca", "1970-0393", "Pendiente identidad", "", "", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Not applicable", "Not performed"], "J00456152": ["Ceramurgia", "0045-6152", "Inactive", "21526", "1994-2003; 1973-1991", "Not current/not found", "Not current/not found", "Pending verification", "Scopus", "2011", "Descontinuación en Scopus", "Not applicable", "Not performed"], "J19947887": ["Journal of Environmental Science and Technology", "1994-7887", "Pendiente identidad", "", "", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Not applicable", "Not performed"], "J20772181": ["Journal of Environmental Science and Technology", "2077-2181", "Pendiente identidad", "", "", "Not current/not found", "Not current/not found", "Pending verification", "Scopus", "2018", "Descontinuación en Scopus", "Not applicable", "Not performed"], "J19970854": ["Music Scholarship", "1997-0854; 2587-6341", "Pendiente identidad", "", "", "Not current/not found", "Not current/not found", "Pending verification", "Scopus", "2021", "Descontinuación en Scopus", "Not applicable", "Not performed"], "J26759780": ["Sapienza", "2675-9780", "Pendiente identidad", "", "", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Not applicable", "Not performed"], "J02675978": ["Sapienza: International Journal of Interdisciplinary Studies", "0267-5978", "Pendiente identidad", "", "", "Not current/not found", "Not current/not found", "Pending verification", "Scopus", "2025", "Descontinuación en Scopus", "Not applicable", "Not performed"], "J19622287": ["Soins Cadres", "1962-2287", "Pendiente identidad", "", "", "Not current/not found", "Not current/not found", "Pending verification", "Scopus", "2017", "Descontinuación en Scopus", "Not applicable", "Not performed"], "J01832980": ["Soins Cadres de Sante", "0183-2980", "Pendiente identidad", "", "", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Not applicable", "Not performed"], "J18457789": ["VJESNIK ZA ARHEOLOGIJU I POVIJEST DALMATINSKU", "1845-7789", "Pendiente identidad", "", "", "Current", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J18490336": ["Vjesnik za Arheologiju i Povijest Dalmatinsku", "1849-0336", "Pendiente identidad", "", "", "Not current/not found", "Not current/not found", "Pending verification", "Scopus", "2017", "Descontinuación en Scopus", "Not applicable", "Not performed"], "J2782358X": ["Проблемы музыкальной науки", "2782-358X; 2782-3598", "Pendiente identidad", "", "", "Title Change", "Current", "No documented removal", "", "", "", "Not applicable", "Not performed"]};
+const e38Fields = ["preferred_title", "issns", "scopus_status", "scopus_source_ids", "scopus_coverage", "wos_status", "doaj_status", "official_status", "official_sources", "official_event_years", "official_reason_group", "quantitative_status", "qualitative_review_status"];
+function e38Reading(j,detail){
+ const expected=e38Expected[j.journal_id];
+ if (!expected || !e38Fields.every((key,i)=>j[key]===expected[i])) return null;
+ if (!Array.isArray(detail?.events) || detail.events.some(e=>e.source==="Scopus")) return null;
+ return e38Text[j.journal_id];
+}
+const e41Notes={
+ "J27664481": [
+  "Tipo de publicación",
+  "Scopus incluye Resilience Week como revista. Hay referencias a actas de RWS 2025 con este ISSN. Consulta el volumen concreto para comprobar si el trabajo se publicó en actas."
+ ],
+ "J29944023": [
+  "Tipo de publicación",
+  "Scopus incluye este título como revista. En 2016 se publicaron actas con el mismo nombre. Para los volúmenes posteriores, verifica el ISSN y el tipo de publicación en la portada."
+ ],
+ "J00265187": [
+  "Tipo de publicación",
+  "Scopus la clasifica como revista en octubre de 2026. En marzo figuraba como publicación profesional, categoría que también usa SCImago. Comprueba qué tipo de publicación admite tu institución."
+ ],
+ "J02681056": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas en octubre de 2026. En marzo lo clasificaba como serie de libros, al igual que SCImago. Verifica si tu contribución corresponde a un capítulo o a un artículo."
+ ],
+ "J25732978": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. SCImago lo clasifica como publicación de congreso. Revisa la referencia del trabajo para saber si forma parte de las actas de IEEE BigData."
+ ],
+ "J00222763": [
+  "Cómo distinguir esta publicación",
+  "Este registro usa el ISSN 0022-2763. El mismo editor figura en otro registro con el ISSN 1116-2775. Comprueba el código del número que consultas antes de usar su historial de cobertura."
+ ],
+ "J10273689": [
+  "Cómo distinguir esta publicación",
+  "Esta ficha reúne los ISSN 1027-3689 y 2686-8601. Hay un registro relacionado con el ISSN 0130-9765. Verifica el ISSN del ejemplar para distinguir las dos referencias."
+ ],
+ "J20973306": [
+  "Cómo distinguir esta publicación",
+  "Esta ficha corresponde a la edición en línea de Acta Optica Sinica (2097-3306). Si el ejemplar indica 0253-2239, consulta ese ISSN para verificar su cobertura."
+ ],
+ "J24651028": [
+  "Cómo distinguir esta publicación",
+  "Esta ficha corresponde a la serie de cardiología (2465-1028). Para consultar el título general o la serie pulmonar, busca el ISSN que aparece en el artículo."
+ ],
+ "J29502292": [
+  "Cómo distinguir esta publicación",
+  "Kurdish Studies Journal (2950-2292 y 2950-2306) y Kurdish Studies (2051-4883 y 2051-4891) tienen editores e identificadores distintos. Cada publicación tiene su propio historial."
+ ],
+ "J0033409X": [
+  "Tipo de publicación",
+  "En marzo de 2026, Scopus registraba este ISSN como publicación profesional con el título PPI, Pulp & Paper International. En octubre figura como PPI Europe. Comprueba a qué edición pertenece el artículo."
+ ],
+ "J00407984": [
+  "Tipo de publicación",
+  "En marzo de 2026, Scopus clasificaba Tinctoria como publicación profesional. En octubre figura como Tinctoria (Milan) en la categoría de revistas. El ISSN sigue siendo 0040-7984."
+ ],
+ "J0306400X": [
+  "Tipo de publicación",
+  "En marzo de 2026, Scopus clasificaba este título como publicación profesional, al igual que SCImago. En octubre lo incluye entre las revistas. La cobertura de Scopus permanece inactiva."
+ ],
+ "J08168148": [
+  "Cómo distinguir esta publicación",
+  "En marzo de 2026, Scopus usaba el ISSN 1329-6221 para PACE. En octubre asocia el mismo identificador de fuente a Process and Control Engineering (0816-8148). Verifica el ISSN del ejemplar antes de usar su historial."
+ ],
+ "J1075878X": [
+  "Tipo de publicación",
+  "El título hace referencia a actas de un congreso de ingeniería. Scopus lo incluye en la categoría de revistas con cobertura inactiva. Consulta el volumen para comprobar qué tipo de trabajo contiene."
+ ],
+ "J18447872": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J21574774": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J21660069": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J23255994": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J23730862": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J23778644": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J23789255": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J24740438": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J24742333": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J2474915X": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J24749761": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J25089048": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J25106902": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J25349325": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J2573301X": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J26197782": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J26897768": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J26898004": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J26910233": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J26932776": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J26943646": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J27660419": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J27664198": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J27681831": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J27682552": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J27683338": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J27693899": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J27699994": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J27716538": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J28080823": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J28315480": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J28317203": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J28321324": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J28321871": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J28323645": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J28361024": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J28361911": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J28378245": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J28378652": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J29945100": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ],
+ "J30784360": [
+  "Tipo de publicación",
+  "Scopus incluye este título entre las revistas. Su nombre hace referencia a un encuentro académico. Para saber si el trabajo se publicó en actas, revisa el volumen y la referencia del artículo."
+ ]
+};
+const e41Snapshot={"J27664481": ["Resilience Week, RWS", "2766-4481", "Active", "21101425977", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J29944023": ["Advances in Materials Technology for Fossil Power Plants", "2994-4023; 2994-4031", "Active", "21101405122", "2024-2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J00265187": ["Mining Engineering (Littleton, Colorado)", "0026-5187", "Active", "31822", "1969-2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J02681056": ["Polin: Studies in Polish Jewry", "0268-1056; 2516-8681", "Active", "21101167590", "2019-2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J25732978": ["Proceedings of the IEEE International Conference on Big Data, BigData", "2573-2978; 2639-1589", "Active", "21101393097", "2024-2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J00222763": ["Journal of Mining and Geology (Nigeria)", "0022-2763", "Active", "21101565467", "2022-2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J10273689": ["Nauchnye I Tekhnicheskie Biblioteki", "1027-3689; 2686-8601", "Active", "21101533751", "2022-2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J20973306": ["Acta Optica Sinica (online)", "2097-3306", "Active", "21101446303", "2024-2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J24651028": ["Monaldi Archives for Chest Disease - Cardiac Series", "2465-1028", "Active", "21101276704", "1993-2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J29502292": ["Kurdish Studies Journal", "2950-2292; 2950-2306", "Active", "21101555410", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J0033409X": ["PPI Europe", "0033-409X", "Inactive", "15267", "1984-2011; 1970-1978", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Not applicable", "Not performed"], "J00407984": ["Tinctoria(Milan)", "0040-7984", "Inactive", "17187", "1989-2006", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Not applicable", "Not performed"], "J0306400X": ["International Water Power and Dam Construction", "0306-400X", "Inactive", "29340", "1974-2018", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Not applicable", "Not performed"], "J08168148": ["Process and Control Engineering", "0816-8148", "Inactive", "13657", "1988-2007; 1984-1985; 1973", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Not applicable", "Not performed"], "J1075878X": ["Mechanical Working and Steel Processing Conference proceedings", "1075-878X", "Inactive", "36436", "2002; 1997; 1991-1993; 1982-1986; 1979-1980", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Not applicable", "Not performed"], "J18447872": ["IEEE International Conference on Automation, Quality and Testing, Robotics, AQTR", "1844-7872", "Active", "21101457555", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J21574774": ["IEEE International Workshop on Information Forensics and Security, WIFS", "2157-4774", "Active", "21101442794", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J21660069": ["IEEE Globecom Workshops, GC Wkshps", "2166-0069; 2166-0077", "Active", "21101457686", "2024-2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J23255994": ["International Conference on Awareness Science and Technology, iCAST", "2325-5994", "Active", "21101443686", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J23730862": ["Latin American Test Workshop, LATW", "2373-0862", "Active", "21101443688", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J23778644": ["IEEE International Conference on Communications in China Workshops, ICCC", "2377-8644", "Active", "21101551473", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J23789255": ["IEEE Power and Energy Conference at Illinois, PECI", "2378-9255", "Active", "21101450093", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J24740438": ["International Multi-Conference on Systems, Signals, and Devices, SSD", "2474-0438", "Active", "21101457867", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J24742333": ["Asian and Pacific Conference on Synthetic Aperture Radar proceedings, APSAR", "2474-2333", "Active", "21101442787", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J2474915X": ["International Conference on Signal Processing and Communications, SPCOM", "2474-915X", "Active", "21101462750", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J24749761": ["Digest of papers of the Topical Meeting on Silicon Monolithic Integrated Circuits in RF Systems, SiRF", "2474-9761", "Active", "21101442795", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J25089048": ["International Conference on Construction Engineering and Project Management", "2508-9048", "Active", "21101488967", "2024-2025; 2022", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J25106902": ["NEIS - Conference on Sustainable Energy Supply and Energy Storage Systems", "2510-6902", "Active", "21101450933", "2024", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J25349325": ["International Scientific Symposium Metrology and Metrology Assurance, MMA", "2534-9325", "Active", "21101426600", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J2573301X": ["International Conference on Advanced Cloud and Big Data, CBD", "2573-301X", "Active", "21101437536", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J26197782": ["PACLIC - Pacific Asia Conference on Language Information and Computation", "2619-7782", "Active", "21101442789", "2022-2025; 2020; 2017", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J26897768": ["IEEE International Conference on Computational Intelligence and Cybernetics, ICCC", "2689-7768", "Active", "21101449679", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J26898004": ["IEEE International Conference on Communication, Networks and Satellite, ComNetSat", "2689-8004", "Active", "21101426591", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J26910233": ["International Conference on Power Systems, ICPS", "2691-0233", "Active", "21101437530", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J26932776": ["IEEE Advanced Information Management, Communicates, Electronic and Automation Control Conference, IMCEC", "2693-2776; 2693-2814", "Active", "21101063000", "2025; 2021", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J26943646": ["International Conference on Electrical and Electronics Engineering, ICEEE", "2694-3646", "Active", "21101459167", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J27660419": ["Proceedings of the International Conference on Information Technology and Electrical Engineering, ICITEE", "2766-0419", "Active", "21101426597", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J27664198": ["International Conference on Platform Technology and Service, PlatCon", "2766-4198", "Active", "21101435255", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J27681831": ["Proceedings of the International Symposium on Digital Forensics and Security, ISDFS", "2768-1831", "Active", "21101443678", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J27682552": ["IEEE International Conference on Computational Electromagnetics, ICCEM", "2768-2552", "Active", "21101482929", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J27683338": ["International Scientific Conference on Power and Electrical Engineering of Riga Technical University, RTUCON", "2768-3338", "Active", "21101442429", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J27693899": ["International Conference on Industrial Cyber Physical Systems, ICPS", "2769-3899; 2769-3902", "Active", "21101446675", "2025-2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J27699994": ["International Conference on Wireless Networks and Mobile Communications, WINCOM", "2769-9994", "Active", "21101426596", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J27716538": ["IEEE Workshop on Visual Analytics in Healthcare, VAHC", "2771-6538", "Active", "21101426606", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J28080823": ["International Conference on Radar, Antenna, Microwave, Electronics, and Telecommunications, ICRAMET", "2808-0823", "Active", "21101443687", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J28315480": ["International Conference on Sampling Theory and Applications, SampTA", "2831-5480", "Active", "21101438397", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J28317203": ["IEEE International Conference on Artificial Intelligence and Knowledge Engineering, AIKE", "2831-7203", "Active", "21101446724", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J28321324": ["International Symposium on Computing and Networking Workshops, CANDARW", "2832-1324", "Active", "21101425969", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J28321871": ["Proceedings of the IEEE International Conference on Control Science and Systems Engineering/ICCSSE", "2832-1871", "Active", "21101455289", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J28323645": ["Proceedings of the International Conference on Research in Computational Intelligence and Communication Networks, ICRCICN", "2832-3645", "Active", "21101438416", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J28361024": ["Argentine Conference on Electronics, CAE", "2836-1024", "Active", "21101442604", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J28361911": ["International Conference on Computer and Communication Engineering, ICCCE", "2836-1911", "Active", "21101443682", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J28378245": ["IEEE International WIE Conference on Electrical and Computer Engineering/WIECON-ECE", "2837-8245", "Active", "21101450942", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J28378652": ["IEEE Space Hardware and Radio Conference, SHaRC", "2837-8652", "Active", "21101442605", "2026", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J29945100": ["International Conference on Electronic Measurement and Instruments", "2994-5100", "Active", "21101426587", "2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"], "J30784360": ["Proceedings of the International Conference on Computers in Education", "3078-4360", "Active", "21101458886", "2022-2025", "Not current/not found", "Not current/not found", "No documented removal", "", "", "", "Limited data", "Not performed"]};
+function e41Note(j,d){
+ const expected=e41Snapshot[j.journal_id];
+ if (!expected || !Array.isArray(d?.events) || d.events.length || !e38Fields.every((f,i)=>j[f]===expected[i])) return null;
+ return e41Notes[j.journal_id];
+}
 function journalHtml(journal, detail, complementary, humanReviewRecord) {
+  const reading=e38Reading(journal,detail);
+  const scopeNote=e41Note(journal,detail);
+  const reviewNote=reading ? reading[3] : E6.notes[journal.journal_id];
   const publicTitle = publicJournalTitle(journal.preferred_title);
   const timelineEvents = combinedTimelineEvents(journal, detail, complementary);
   const hasEvents = timelineEvents.length > 0;
@@ -555,6 +940,8 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
         ${infoItem("Áreas registradas", journal.all_areas)}
       </div>
 
+      ${reviewNote ? '<aside class="e6-note"><strong>Nota de revisión</strong><p>'+escapeHtml(reviewNote)+'</p></aside>' : ''}
+      ${scopeNote ? '<aside class="e6-note"><strong>'+escapeHtml(scopeNote[0])+'</strong><p>'+escapeHtml(scopeNote[1])+'</p></aside>' : ''}
       ${officialSection}
 
       <section class="journal-section sources-section">
@@ -562,7 +949,7 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
           <div><p class="section-kicker">Cobertura y situación vigente</p><h2>Estado en las fuentes</h2></div>
         </div>
         <div class="source-list">
-          ${sourceRow("scopus", "Scopus / SCImago", scopusStatus(journal), journal.scopus_coverage ? `Cobertura registrada: ${formatCoverageDisplay(journal.scopus_coverage)}` : "", "")}
+          ${sourceRow("scopus", "Scopus / SCImago", (reading ? {...scopusStatus(journal),label:reading[2]} : scopusStatus(journal)), journal.scopus_coverage ? `Cobertura registrada: ${formatCoverageDisplay(journal.scopus_coverage)}` : "", "")}
           ${sourceRow("wos", "Web of Science / InCites", wosStatus(journal, detail), wosSourceExtra(journal, detail), "")}
           ${sourceRow("doaj", "DOAJ", doajStatus(journal), "", journal.doaj_url)}
         </div>
@@ -601,7 +988,7 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
 
       <aside class="interpretation-note">
         <strong>Interpretación responsable</strong>
-        <p>La ausencia de señales cuantitativas no garantiza integridad. Una señal cuantitativa o un hallazgo cualitativo no demuestra por sí solo una mala práctica. El resultado debe interpretarse junto con los hechos oficiales, el alcance de los datos y las evidencias documentadas.</p>
+        <p>Las señales y los hallazgos no prueban por sí solos una mala práctica. Su ausencia tampoco garantiza integridad. Revise los estados oficiales, el alcance de los datos y las evidencias.</p>
       </aside>
 
       <section class="journal-section qualitative-human-section">
@@ -654,7 +1041,17 @@ function infoItem(label, value) {
   return `<div class="info-item"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
 }
 
+function pendingSource(value) {
+  return ({"Pendiente identidad":"Identidad pendiente de verificación",
+    "Ausente":"Sin confirmación en el listado actual",
+    "Aceptada pendiente":"Aceptación registrada, pendiente de confirmar cobertura"})[value] || "";
+}
+function pendingProviders(journal) {
+  return [["Scopus",journal.scopus_status],["Web of Science",journal.wos_status],["DOAJ",journal.doaj_status]]
+    .filter(([,v])=>pendingSource(v)).map(([name])=>name);
+}
 function primaryStatus(journal, detail) {
+  if (journal.official_status === "Pending verification") return {label:"Retiro por verificar", className:"historical"};
   if (journal.official_status === "Current removal") return { label: "Retirada / desindexada", className: "removal" };
   if (journal.official_status === "Historical removal") return { label: "Antecedente de retiro", className: "historical" };
   const status = effectiveQuantitativeStatus(journal, detail);
@@ -804,6 +1201,7 @@ function impactHistoryHtml(journal, detail, availability) {
   return `<section class="journal-section impact-history-section">
     <div class="section-heading"><div><p class="section-kicker">Trayectoria del impacto de la revista</p><h2>Evolución histórica del SJR</h2></div></div>
     ${scimagoImpactReadingHtml(journal, detail)}
+    <p class="history-note">La curva muestra el SJR del registro elegido para la producción. Cuando hay varios registros de la misma revista en un año, el análisis de trayectoria usa el máximo anual disponible. Ambos valores pueden diferir.</p>
     <div class="charts-grid adaptive-charts single-source">${chart}</div>
     ${hasPostCoverage ? `<p class="history-note">El SJR puede seguir apareciendo después del último año de cobertura porque refleja citas a documentos anteriores. Esos valores se conservan como información histórica, pero no implican que la revista continúe indexada.</p>` : ""}
   </section>`;
@@ -978,7 +1376,22 @@ function evaluationSummaryHtml(journal, detail, complementary, humanReview) {
   const quantStatus = effectiveQuantitativeStatus(journal, detail);
   const observed = humanReview?.status === "Culminada" && humanReview?.result === "Observada";
   const noFindings = humanReview?.status === "Culminada" && humanReview?.result === "Sin hallazgos";
-  const signals = summarySignalsHtml(complementary, autoStats, quantStatus, humanReview, journal, detail);
+  const reading=e38Reading(journal,detail);
+  const pending = pendingProviders(journal).filter(x=>!reading || x!=="Scopus");
+  const signals = (pending.length ? `<p>Datos por confirmar en ${escapeHtml(joinSpanish(pending))}. Consulte el estado de cada fuente.</p>` : "") +
+    summarySignalsHtml(complementary, autoStats, quantStatus, humanReview, journal, detail);
+  if (reading) {
+    const tone = journal.official_status==="Pending verification" ? "historical" : "neutral integrated-summary";
+    return `<section class="official-banner ${tone}"><div class="official-icon">i</div>
+      <div><p class="section-kicker">Resumen de la evaluación</p><h2>${escapeHtml(reading[0])}</h2>
+      <p>${escapeHtml(reading[1])}</p>${signals}</div></section>`;
+  }
+  if (journal.official_status === "Pending verification") {
+    return `<section class="official-banner historical"><div class="official-icon">i</div>
+    <div><p class="section-kicker">Resumen de la evaluación</p><h2>Vigencia del retiro por verificar</h2>
+    <p>${E6.conf.includes(journal.journal_id) ? "Falta confirmar a qué título corresponde el evento." : "La información disponible no permite confirmar la vigencia del retiro."}</p>
+    ${officialMeta(journal)}${signals}</div></section>`;
+  }
 
   if (journal.official_status === "Current removal") {
     const additional = indexingAlertSummary(journal, detail, true);
@@ -1056,7 +1469,7 @@ function evaluationSummaryHtml(journal, detail, complementary, humanReview) {
   return `
     <section class="official-banner neutral integrated-summary">
       <div class="official-icon">i</div>
-      <div><p class="section-kicker">Resumen de la evaluación</p><h2>Sin alertas oficiales documentadas</h2><p>No se identificaron retiros, desindexaciones u otros cambios adversos documentados en las fuentes integradas.</p>${signals}</div>
+      <div><p class="section-kicker">Resumen de la evaluación</p><h2>${pending.length ? "Estado por confirmar" : ["Cease","Title Change"].includes(journal.wos_status) ? "Cambio documentado en Web of Science" : "Sin alertas oficiales documentadas"}</h2><p>No se identificó un retiro oficial vigente en los registros vinculados a esta revista.</p>${signals}</div>
     </section>`;
 }
 function integratedObservedSummary(journal, detail, complementary, autoStats, quantStatus) {
@@ -1070,6 +1483,7 @@ function integratedObservedSummary(journal, detail, complementary, autoStats, qu
   else parts.push("La evaluación cuantitativa no está disponible.");
   if (!complementary) parts.push("La revisión cualitativa automatizada no fue ejecutada.");
   else if (autoStats.total > 0) parts.push(`${automatedPrioritySentence(autoStats)}.`);
+  else if (complementary.openalex?.integration_mode) parts.push(`${automatedPendingText(complementary)}.`);
   else parts.push("Las consultas automatizadas ejecutadas no registraron hallazgos adicionales.");
   parts.push("La revisión cualitativa humana dio como resultado «Observada».");
   return parts.join(" ");
@@ -1081,9 +1495,9 @@ function sourceOverviewSentence(journal, detail) {
   if (journal.scopus_status === "Active") current.push("Scopus");
   else if (!journal.scopus_status) absent.push("Scopus");
   if (journal.wos_status === "Current") current.push("Web of Science");
-  else if (!wosNoLongerCurrent(journal, detail)) absent.push("Web of Science");
+  else if (journal.wos_status === "Not current/not found" && !wosNoLongerCurrent(journal, detail)) absent.push("Web of Science");
   if (journal.doaj_status === "Current" || journal.doaj_status === "Current (withdrawal history)") current.push("DOAJ");
-  else if (journal.doaj_status !== "Withdrawn") absent.push("DOAJ");
+  else if (journal.doaj_status === "Not current/not found") absent.push("DOAJ");
 
   const clauses = [];
   if (current.length) clauses.push(`La revista está vigente en ${joinSpanish(current)}`);
@@ -1105,6 +1519,8 @@ function summarySignalsHtml(complementary, autoStats, quantStatus, humanReview, 
   items.push(`<span><strong>Evaluación cuantitativa:</strong> ${escapeHtml(quantText)}</span>`);
   if (!complementary) items.push("<span><strong>Revisión automatizada:</strong> No ejecutada</span>");
   else if (autoStats.total > 0) items.push(`<span><strong>Revisión automatizada:</strong> ${escapeHtml(automatedPrioritySentence(autoStats))}</span>`);
+  else if (complementary.openalex?.integration_mode) items.push(`<span><strong>Revisión automatizada:</strong> ${escapeHtml(automatedPendingText(complementary))}</span>`);
+  else if (["not_found","ambiguous"].includes(complementary.openalex?.status)) items.push("<span><strong>Revisión automatizada:</strong> Sin correspondencia inequívoca en OpenAlex</span>");
   else items.push("<span><strong>Revisión automatizada:</strong> Sin hallazgos en las consultas ejecutadas</span>");
   const humanStatus = normalizedHumanReviewStatus(humanReview);
   const humanResult = normalizedHumanReviewResult(humanReview);
@@ -1279,6 +1695,7 @@ function hasFormalWosRemoval(detail) {
 }
 
 function wosNoLongerCurrent(journal, detail) {
+  if (journal.wos_status === "Current" || pendingSource(journal.wos_status) || ["Cease","Title Change"].includes(journal.wos_status)) return false;
   if (Number(journal.wos_historical_noncurrent) === 1) return true;
   return journal.wos_status !== "Current" && hasHistoricalWosData(detail) && !hasFormalWosRemoval(detail);
 }
@@ -1360,6 +1777,9 @@ function sourceRow(sourceClass, name, status, extra, url) {
 }
 
 function scopusStatus(journal) {
+  if (E6.acc.includes(journal.journal_id)) return {label:"Aceptada · cobertura por confirmar",tone:"absent"};
+  if (E6.conf.includes(journal.journal_id)) return {label:"Identidad por confirmar",tone:"absent"};
+  if (pendingSource(journal.scopus_status)) return {label:pendingSource(journal.scopus_status),tone:"absent"};
   const currentRemoval = journal.official_status === "Current removal" && String(journal.official_sources || "").includes("Scopus");
   if (currentRemoval) return { label: "Retirada / desindexada en Scopus", tone: "removed" };
   if (journal.scopus_status === "Active") return { label: "Vigente en Scopus", tone: "active" };
@@ -1368,14 +1788,20 @@ function scopusStatus(journal) {
 }
 
 function wosStatus(journal, detail) {
+  if (pendingSource(journal.wos_status)) return {label:pendingSource(journal.wos_status),tone:"absent"};
   const currentRemoval = journal.official_status === "Current removal" && String(journal.official_sources || "").includes("WoS");
-  if (currentRemoval || hasFormalWosRemoval(detail)) return { label: "Retirada / desindexada en Web of Science", tone: "removed" };
+
   if (journal.wos_status === "Current") return { label: "Vigente en Web of Science", tone: "active" };
+  if (currentRemoval || ["Editorial De-listing","Production De-listing"].includes(journal.wos_status)) return {label:"Retirada / desindexada en Web of Science",tone:"removed"};
+  if (journal.wos_status === "Cease") return {label:"Cese registrado en Web of Science",tone:"absent"};
+  if (journal.wos_status === "Title Change") return {label:"Cambio de título registrado en Web of Science",tone:"absent"};
+  if (journal.official_status === "Pending verification" && String(journal.official_sources).includes("WoS")) return {label:"Vigencia del retiro por verificar",tone:"absent"};
   if (wosNoLongerCurrent(journal, detail)) return { label: "Ya no figura como vigente en Web of Science", tone: "removed" };
   return { label: "Revista no indexada en Web of Science", tone: "absent" };
 }
 
 function doajStatus(journal) {
+  if (pendingSource(journal.doaj_status)) return {label:pendingSource(journal.doaj_status),tone:"absent"};
   if (journal.doaj_status === "Current") return { label: "Vigente en DOAJ", tone: "active" };
   if (journal.doaj_status === "Current (withdrawal history)") return { label: "Vigente en DOAJ con antecedente de retiro", tone: "active" };
   if (journal.doaj_status === "Withdrawn") return { label: "Retirada en DOAJ", tone: "removed" };
@@ -1882,7 +2308,8 @@ function coverageSeriesStartNote(journal, detail) {
 }
 
 function timelineHtml(events) {
-  const ordered = [...events].sort((a, b) => eventValue(a) - eventValue(b));
+  // Las fechas desconocidas no representan el año cero. Se muestran al final.
+  const ordered = [...events].sort((a, b) => (eventValue(a) || Infinity) - (eventValue(b) || Infinity));
   return `<div class="timeline">${ordered.map(event => {
     const source = event.source === "WoS" ? "Web of Science" : event.source;
     const rawSource = String(event.source || "").toLowerCase();
@@ -1891,6 +2318,7 @@ function timelineHtml(events) {
     const adverse = ["Discontinuation", "Editorial De-listing", "Production De-listing", "Withdrawn", "Coverage end", "Data series end", "retraction", "expression_of_concern", "withdrawal", "removal"].includes(eventType);
     const reason = event.reason_normalized || event.reason || "";
     const description = event.automated_evidence ? reason : reasonSpanish(reason, eventType);
+    const contextNote = event.procedencia_e6 || String(event.notes || "").match(/^(?:Solo en el corte previo\. Verificar vigencia\. ?)?(?:Fin de cobertura consignado: \d{4}\.)?/)?.[0] || "";
     return `
       <div class="timeline-event ${sourceClass} ${adverse ? "adverse" : ""}">
         <div class="timeline-marker"></div>
@@ -1898,7 +2326,9 @@ function timelineHtml(events) {
           <span class="timeline-date">${escapeHtml(formatEventDate(event))}</span>
           <h3>${escapeHtml(source)} · ${escapeHtml(timelineEventLabel(event, ordered))}</h3>
           ${event.title ? `<p class="timeline-title">${escapeHtml(event.title)}</p>` : ""}
-          ${description ? `<p>${escapeHtml(description)}${event.idx ? ` · Índice: ${escapeHtml(event.idx)}` : ""}</p>` : ""}
+          ${description ? `<p>${escapeHtml(description)}</p>` : ""}
+          ${event.idx ? `<p>Índice: ${escapeHtml(event.idx)}</p>` : ""}
+          ${contextNote ? `<p>${escapeHtml(contextNote)}</p>` : ""}
         </div>
       </div>`;
   }).join("")}</div>`;
@@ -1907,6 +2337,7 @@ function timelineHtml(events) {
 function eventValue(event) {
   const raw = String(event.event_date || event.event_year || "").trim();
   if (!raw) return 0;
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(raw)) return Number(raw.replace("-",""))*100;
   const iso = raw.match(/^((?:19|20)\d{2})[-/](\d{1,2})[-/](\d{1,2})$/);
   if (iso) return Number(`${iso[1]}${iso[2].padStart(2, "0")}${iso[3].padStart(2, "0")}`);
   const named = raw.match(/^(\d{1,2})[-/\s]([A-Za-zÁÉÍÓÚáéíóúñÑ]+)[-/\s]((?:19|20)\d{2})$/);
@@ -1932,6 +2363,9 @@ function monthNumber(value) {
 function formatEventDate(event) {
   const raw = String(event.event_date || event.event_year || "").trim();
   if (!raw) return "Fecha no disponible";
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(raw)) {
+    return new Intl.DateTimeFormat("es-PE",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(raw+"-01T00:00:00Z"));
+  }
   const value = eventValue(event);
   if (!value || value % 10000 === 0) return raw.match(/(?:19|20)\d{2}/)?.[0] || raw;
   const year = Math.floor(value / 10000);
@@ -1953,7 +2387,7 @@ function timelineEventLabel(event, orderedEvents) {
     return candidate !== event
       && candidateSource.includes("doaj")
       && ["Withdrawn", "Discontinuation"].includes(candidateType)
-      && eventValue(candidate) < currentValue;
+      && eventValue(candidate) > 0 && eventValue(candidate) < currentValue;
   });
   return hasPriorWithdrawal ? "Reincorporación" : "Alta";
 }
@@ -1975,6 +2409,10 @@ function eventLabel(value) {
     "Data series end": "Fin de serie histórica disponible",
     "Title Change": "Cambio de título",
     "Cease": "Cese",
+    "Journal change policy": "Cambio de política de la revista",
+    "Moved to SCIE, SSCI, or AHCI": "Traslado de colección",
+    "Partially Indexed": "Indexación parcial",
+    "Other": "Otro cambio documentado",
     "retraction": "Retractación",
     "expression_of_concern": "Expresión de preocupación",
     "withdrawal": "Retiro",
@@ -2249,7 +2687,15 @@ function formatPublicDate(value) {
 }
 
 function openAlexSectionHtml(openalex, journal, detail) {
-  if (!openalex || !openalex.source) return "";
+  if (!openalex) return "";
+  if (!openalex.source?.id) {
+    const mode = openalex.integration_mode;
+    if (!["C", "R", "N"].includes(mode)) return "";
+    const title = mode === "C" ? "Vínculo con alcance condicionado" : mode === "R" ? "Correspondencia por confirmar" : "Sin correspondencia vigente";
+    const message = mode === "C" ? "Se conserva un antecedente del vínculo con OpenAlex, pero su alcance no permite atribuir con suficiente certeza las series y evidencias a esta ficha. Por precaución no se presentan como datos vigentes de la revista." : mode === "R" ? "No se ha confirmado una correspondencia suficientemente clara entre esta ficha y una fuente de OpenAlex. No se atribuyen indicadores ni eventos de fuentes cuya identidad está pendiente de confirmación." : "La actualización no recuperó una correspondencia vigente con una fuente de OpenAlex. Esto no significa que la revista carezca de publicaciones, citas o eventos editoriales.";
+    const date = openalex.antecedent?.source_updated_date;
+    return `<section class="journal-section openalex-section"><div class="section-heading"><div><p class="section-kicker">Fuente bibliométrica abierta</p><h2>Análisis complementario con OpenAlex</h2></div></div><div class="openalex-quality"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(message)}</p>${openalex.antecedent?.available ? `<p>Se conserva el antecedente para trazabilidad.${date ? ` Fecha de actualización del registro anterior: ${escapeHtml(formatPublicDate(date.slice(0, 10)))}.` : ""}</p>` : ""}<p>Esta limitación corresponde a la calidad o disponibilidad de datos; no implica malas prácticas ni modifica el estado oficial o la evaluación cuantitativa.</p></div></section>`;
+  }
   const source = openalex.source;
   const production = openalex.production_by_year || [];
   const assessment = openAlexCoverageAssessment(openalex, journal, detail);
@@ -2295,11 +2741,13 @@ function openAlexSectionHtml(openalex, journal, detail) {
         <div><p class="section-kicker">Fuente bibliométrica abierta</p><h2>Análisis complementario con OpenAlex</h2></div>
       </div>
       <p class="openalex-intro">OpenAlex aporta una lectura adicional sobre producción, citación, acceso abierto y procedencia institucional. No sustituye el estado oficial de Scopus, Web of Science o DOAJ.</p>
+      ${openalex.shared_source ? `<div class="openalex-quality"><strong>Fuente compartida en OpenAlex</strong><p>OpenAlex agrupa este registro con otras fichas del catálogo. Los indicadores describen la fuente enlazada y pueden incluir más de una identidad editorial. No se atribuyen automáticamente retractaciones a esta revista a partir de ese vínculo compartido.</p></div>` : ""}
+      ${openalex.integration_mode === "P" ? `<p class="chart-context-note">Vínculo favorable con información básica disponible. El enriquecimiento de temas, países e instituciones y la consulta exhaustiva de retractaciones están pendientes.</p>` : ""}
       ${assessment.incomplete ? openAlexCoverageWarningHtml(assessment) : ""}
       ${openAlexComplementaryEvaluationHtml(openalex, assessment)}
       <div class="openalex-metrics">
-        ${openAlexMetric("Documentos registrados", integerFormat(source.works_count), metricNote)}
-        ${openAlexMetric("Citas registradas", integerFormat(source.cited_by_count), citationNote)}
+        ${openAlexMetric("Documentos registrados", source.works_count == null ? "Sin dato" : integerFormat(source.works_count), metricNote)}
+        ${openAlexMetric("Citas registradas", source.cited_by_count == null ? "Sin dato" : integerFormat(source.cited_by_count), citationNote)}
         ${openAlexMetric("Índice h", hIndex == null ? "Sin dato" : integerFormat(hIndex), indexNote)}
         ${openAlexMetric("Producción en acceso abierto", oaShare, oaNote)}
       </div>
@@ -2580,6 +3028,13 @@ function switchOpenAlexTab(button) {
   });
 }
 
+function automatedPendingText(complementary) {
+  const crossrefStatus = complementary?.crossref?.status;
+  return ["complete_no_findings", "complete_with_findings"].includes(crossrefStatus)
+    ? "Sin eventos prioritarios en las consultas realizadas. Búsqueda exhaustiva pendiente"
+    : "Consulta de eventos editoriales pendiente";
+}
+
 function automatedQualitativeSectionHtml(complementary, detail) {
   const evidence = collectAutomatedFindings(complementary, detail);
   let content = "";
@@ -2587,6 +3042,9 @@ function automatedQualitativeSectionHtml(complementary, detail) {
 
   if (!complementary) {
     content = `<div class="automated-status not-run"><span>Estado</span><strong>No ejecutada</strong></div>`;
+  } else if (!evidence.length && complementary.openalex?.integration_mode) {
+    badge = '<span class="section-result-badge pending">Consulta pendiente</span>';
+    content = `<div class="automated-status not-run"><span>Alcance</span><strong>${escapeHtml(automatedPendingText(complementary))}</strong></div><p class="automated-caveat">Consultar datos bibliométricos no equivale a buscar retractaciones. No encontrar eventos no demuestra su inexistencia ni avala a la revista.</p>`;
   } else if (!evidence.length) {
     badge = '<span class="section-result-badge positive">Sin hallazgos</span>';
     content = `<div class="automated-status no-results"><span>Resultado</span><strong>Sin hallazgos en las consultas automatizadas ejecutadas</strong></div>`;
@@ -2730,7 +3188,7 @@ async function copyJournalLink(journalId) {
 
 function highlight(value, query) {
   let output = escapeHtml(value);
-  for (const token of normalize(query).split(/\s+/).filter(Boolean)) {
+  for (const token of searchKey(query).split(/\s+/).filter(Boolean)) {
     output = output.replace(new RegExp(`(${escapeRegExp(token)})`, "ig"), "<mark>$1</mark>");
   }
   return output;

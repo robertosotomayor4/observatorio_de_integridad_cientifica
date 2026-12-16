@@ -254,4 +254,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    from pathlib import Path as _GuardPath
+    from guard_productores import require_legacy
+    require_legacy(_GuardPath(__file__).resolve().parents[1])
     main()

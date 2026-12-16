@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
+const zlib = require("zlib");
 const root = path.resolve(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "assets", "app.js"), "utf8");
 const context = {
@@ -24,16 +25,16 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(source, context, { filename: "assets/app.js" });
-const catalogPayload = JSON.parse(fs.readFileSync(path.join(root, "data", "catalog.json"), "utf8"));
+const catalogPayload = readJson("data/catalog.json");
 const catalog = new Map(catalogPayload.rows.map(row => {
   const record = Object.fromEntries(catalogPayload.fields.map((field, index) => [field, row[index]]));
   return [record.journal_id, record];
 }));
-const pilot = JSON.parse(fs.readFileSync(path.join(root, "data", "complementary", "pilot_integrated.json"), "utf8")).records;
+const pilot = readJson("data/complementary/pilot_integrated.json").records;
 const humans = JSON.parse(fs.readFileSync(path.join(root, "data", "human_reviews.json"), "utf8")).records;
 function readJson(relative) {
   const target = path.join(root, relative);
-  return fs.existsSync(target) ? JSON.parse(fs.readFileSync(target, "utf8")) : { records: {} };
+  return fs.existsSync(target + ".gz") ? JSON.parse(zlib.gunzipSync(fs.readFileSync(target + ".gz"))) : fs.existsSync(target) ? JSON.parse(fs.readFileSync(target, "utf8")) : { records: {} };
 }
 function render(journalId) {
   const journal = catalog.get(journalId);
@@ -42,7 +43,7 @@ function render(journalId) {
   const core = readJson(path.join("data", "openalex_full", "core", `${journal.detail_chunk}.json`)).records[journalId] || null;
   const enriched = readJson(path.join("data", "openalex_full", "enriched", `${journal.detail_chunk}.json`)).records[journalId] || null;
   const complementary = { ...(pilot[journalId] || {}) };
-  const openalex = context.mergeOpenAlexRecords(complementary.openalex, core, enriched);
+  const openalex = context.activeOpenAlexRecord(core, enriched);
   if (openalex) complementary.openalex = openalex;
   return context.journalHtml(journal, detail, Object.keys(complementary).length ? complementary : null, humans[journalId] || null);
 }
@@ -94,3 +95,57 @@ const civil = render("J23321091");
 assert(civil.includes("Revista observada"));
 assert(civil.includes("Conclusión de la revisión humana"));
 console.log("OK: seis fichas representativas renderizadas sin duplicaciones ni pérdida de estados.");
+// A14.3: actual fixtures representing the data availability modes.
+const examples = {};
+for (const name of fs.readdirSync(path.join(root, "data", "openalex_full", "core"))) {
+  if (!name.endsWith(".json.gz")) continue;
+  for (const [id, record] of Object.entries(readJson(path.join("data", "openalex_full", "core", name.slice(0, -3))).records)) {
+    let mode = record.integration_mode;
+    if (mode === "R") mode += record.antecedent?.available ? "_with" : "_without";
+    else if (["P", "F6"].includes(mode) && record.shared_source) mode += "_shared";
+    examples[mode] ??= id;
+  }
+  if (["C","R_with","R_without","N","P","F6","P_shared","F6_shared"].every(k => examples[k])) break;
+}
+for (const [mode, phrase] of Object.entries({C:"Vínculo con alcance condicionado",R_with:"Correspondencia por confirmar",R_without:"Correspondencia por confirmar",N:"Sin correspondencia vigente",P:"Vínculo favorable con información básica disponible",F6_shared:"Fuente compartida en OpenAlex",P_shared:"Fuente compartida en OpenAlex"})) {
+  assert(examples[mode], `Missing example ${mode}`);
+  const html = render(examples[mode]);
+  assert(html.includes(phrase), `${mode}: ${phrase}`);
+  if (["C","R_with","R_without","N"].includes(mode)) {
+    assert(!html.includes("Ver registro en OpenAlex"));
+    assert(!html.includes("Documentos registrados"));
+  }
+  if (["C","R_with"].includes(mode)) assert(html.includes("Fecha de actualización del registro anterior"));
+  if (["R_without","N"].includes(mode)) assert(!html.includes("Fecha de actualización del registro anterior"));
+  if (["P","F6_shared","P_shared"].includes(mode)) assert(html.includes("Consulta exhaustiva pendiente"));
+}
+assert.strictEqual(context.activeOpenAlexRecord(null, {source_id:"S1",retracted_works:[{}]}), null);
+const wrong = context.activeOpenAlexRecord({source:{id:"https://openalex.org/S1"},integration_mode:"F6",top:{topics:[]}}, {source_id:"S2",top:{topics:[{name:"Incorrecto"}]},retracted_works:[{}]});
+assert(!JSON.stringify(wrong).includes("Incorrecto"));
+assert(!wrong.retracted_works);
+const shared = context.activeOpenAlexRecord({source:{id:"https://openalex.org/S1"},integration_mode:"F6",shared_source:true,retracted_works:[{doi:"10.1/test"}]},null);
+assert.strictEqual(shared.retracted_works,null);
+const emptyEvidence = context.automatedQualitativeSectionHtml({openalex:{integration_mode:"P"}},{});
+assert(emptyEvidence.includes("Consulta de eventos editoriales pendiente"));
+assert(!emptyEvidence.includes('section-result-badge positive'));
+const crossrefEvidence = context.automatedQualitativeSectionHtml({openalex:{integration_mode:"F6"},crossref:{status:"complete_no_findings",events:[]}},{});
+assert(crossrefEvidence.includes("Sin eventos prioritarios en las consultas realizadas. Búsqueda exhaustiva pendiente"));
+assert(!crossrefEvidence.includes('section-result-badge positive'));
+assert(!context.humanEvidenceCardHtml({url:"javascript:alert(1)\nhttps://example.org/\nhttps://example.org/"}).includes("javascript:"));
+console.log("OK: modos C/R/N/P/F6 compartidos, reservas con/sin fecha, ausencia de afirmaciones favorables sin consulta, protección de identidad y enlaces.",JSON.stringify(examples));
+
+// 140: fechas desconocidas al final; no inventar fecha de descontinuación.
+const espacios = render("J07981015");
+const time = espacios.match(/<div class="timeline">[\s\S]*?<!--never-->/)?.[0] || espacios.slice(espacios.indexOf('<div class="timeline">'), espacios.indexOf('<div class="timeline">')+9000);
+assert(time.indexOf('Scopus · Inicio de cobertura') >= 0);
+assert(time.indexOf('Scopus · Descontinuación') > time.indexOf('Scopus · Inicio de cobertura'));
+assert(time.includes('Fecha no disponible'));
+assert(time.includes('Fin de cobertura consignado: 2019'));
+const dated = context.timelineHtml([{source:"DOAJ",event_type:"Added",event_date:"2025-10-29"},{source:"DOAJ",event_type:"Withdrawn",event_date:"2025-04-17"}]);
+assert(dated.indexOf('Retiro') < dated.indexOf('Reincorporación'));
+const unknown = context.timelineHtml([{source:"DOAJ",event_type:"Added",event_date:"2025-10-29"},{source:"DOAJ",event_type:"Withdrawn"}]);
+assert(!unknown.includes('Reincorporación'));
+assert(unknown.indexOf('Fecha no disponible') > unknown.indexOf('29 de octubre de 2025'));
+assert(crossrefEvidence.includes('Consultar datos bibliométricos no equivale a buscar retractaciones.'));
+assert(crossrefEvidence.includes('No encontrar eventos no demuestra su inexistencia ni avala a la revista.'));
+console.log('OK 140: Espacios, DOAJ con fechas conocidas/desconocidas y advertencias.');

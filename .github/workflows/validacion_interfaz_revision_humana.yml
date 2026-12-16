@@ -18,14 +18,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Verificar sintaxis de la interfaz
-        run: node --check assets/app.js
+      - name: Configurar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
 
-      - name: Probar deduplicación de eventos
-        run: node tests/event_dedup.test.js
-
-      - name: Probar correcciones de presentación
-        run: node tests/presentation_corrections.test.js
-
-      - name: Renderizar fichas de regresión
-        run: node tests/render_regression.test.js
+      - name: Validar contrato A14
+        run: python scripts/validate_release.py

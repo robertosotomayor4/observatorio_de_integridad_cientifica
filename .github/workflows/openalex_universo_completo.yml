@@ -46,6 +46,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Bloquear productor histórico sobre A14
+        run: python scripts/guard_productores.py
+
       - name: Determinar operación
         id: operation
         shell: bash
