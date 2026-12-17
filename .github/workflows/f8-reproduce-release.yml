@@ -14,8 +14,9 @@ jobs:
     env:
       BASE: 74731a0cc580f835d7ea8528ce15c57409475307
       STAGED: f265f24a24f28b0090d016a28b038ee93f4af762
-      INPUT: ${{ runner.temp }}/f8-input
     steps:
+      - name: Configure runner input path
+        run: echo "INPUT=$RUNNER_TEMP/f8-input" >> "$GITHUB_ENV"
       - uses: actions/checkout@v6
         with:
           ref: f265f24a24f28b0090d016a28b038ee93f4af762
