@@ -1,0 +1,62 @@
+name: F8 snapshot de pruebas públicas
+on:
+  push:
+    branches: [f8-retractaciones-piloto]
+    paths: ['.github/workflows/f8-test-snapshot.yml']
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 74731a0cc580f835d7ea8528ce15c57409475307
+          persist-credentials: false
+      - name: Preparar subconjunto público reproducible
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib, gzip, json, shutil, subprocess
+          root=pathlib.Path('.')
+          dst=pathlib.Path('f8-test-snapshot')
+          base='74731a0cc580f835d7ea8528ce15c57409475307'
+          assert subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()==base
+          def cp(p):
+              p=pathlib.Path(p)
+              if p.is_file():
+                  q=dst/p
+                  q.parent.mkdir(parents=True,exist_ok=True)
+                  shutil.copy2(p,q)
+          for p in ['index.html','404.html','alcance.html','metodologia.html','manifest.webmanifest','data/catalog.json.gz','data/stats.json','data/complementary/pilot_integrated.json','data/human_reviews.json']:
+              cp(p)
+          for p in pathlib.Path('assets').glob('*'): cp(p)
+          for p in pathlib.Path('tests').glob('*.test.js'): cp(p)
+          with gzip.open('data/catalog.json.gz','rt') as f: cat=json.load(f)
+          fields=cat['fields']; rows={r[fields.index('journal_id')]:r[fields.index('detail_chunk')] for r in cat['rows']}
+          examples={}
+          for p in sorted(pathlib.Path('data/openalex_full/core').glob('*.json.gz')):
+              with gzip.open(p,'rt') as f: d=json.load(f)
+              for jid,r in d['records'].items():
+                  m=r.get('integration_mode')
+                  if m=='R': m+='_'+('with' if (r.get('antecedent') or {}).get('available') else 'without')
+                  elif m in ('P','F6') and r.get('shared_source'): m+='_shared'
+                  examples.setdefault(m,jid)
+              if set(['C','R_with','R_without','N','P','F6','P_shared','F6_shared'])<=examples.keys(): break
+          assert set(['C','R_with','R_without','N','P','F6','P_shared','F6_shared'])<=examples.keys()
+          ids=set(examples.values())|{'J00015385','J00113840','J2190572X','J09671994','J20133294','J23321091','J07981015'}
+          for jid in ids:
+              k=rows[jid]
+              for sub in ['details','openalex_full/core','openalex_full/enriched']:
+                  for ext in ['.json.gz','.json']: cp(f'data/{sub}/{k}{ext}')
+          (dst/'snapshot.json').write_text(json.dumps({'base':base,'examples':examples,'ids':sorted(ids)},indent=2))
+          print('snapshot public files',sum(p.is_file() for p in dst.rglob('*')))
+          PY
+      - uses: actions/upload-artifact@v5
+        with:
+          name: f8-test-snapshot
+          path: f8-test-snapshot/
+          retention-days: 3
+          if-no-files-found: error
