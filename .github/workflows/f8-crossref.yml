@@ -1,0 +1,82 @@
+name: F8 Crossref global
+on:
+  push:
+    branches: [f8-retractaciones-piloto]
+    paths: ['.github/workflows/f8-crossref.yml']
+permissions:
+  contents: read
+concurrency:
+  group: f8-crossref-global
+  cancel-in-progress: false
+jobs:
+  retrieve:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - name: Recuperar metadatos Crossref
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json,gzip,pathlib,collections,datetime,urllib.request,urllib.parse,urllib.error,time,hashlib
+          root=pathlib.Path("f8-crossref"); root.mkdir()
+          now=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat()
+          report={"started":now(),"status":"partial","filter":"update-type:retraction","rows":500,"calls":0,"pages":[],"cost_usd":0}
+          seen=set(); sources=collections.Counter(); relations=0; expected=None; cursor="*"; error=None
+          def request(cursor):
+              params={"filter":report["filter"],"rows":500,"cursor":cursor}
+              url="https://api.crossref.org/works?"+urllib.parse.urlencode(params)
+              for attempt in range(4):
+                  if report["calls"]>=400: raise RuntimeError("call_cap")
+                  report["calls"]+=1
+                  req=urllib.request.Request(url,headers={"User-Agent":"ObservatorioIntegridadCientifica/2027 (research metadata retrieval; https://github.com/robertosotomayor4/observatorio_de_integridad_cientifica)","Accept":"application/json"})
+                  try:
+                      with urllib.request.urlopen(req,timeout=120) as resp:
+                          data=json.load(resp)
+                      if data.get("status")!="ok": raise RuntimeError("api_status")
+                      return data["message"]
+                  except urllib.error.HTTPError as exc:
+                      if exc.code not in (429,500,502,503,504) or attempt==3: raise RuntimeError("HTTP_"+str(exc.code)) from None
+                      wait=exc.headers.get("Retry-After","")
+                      time.sleep(max(2**(attempt+2),int(wait) if wait.isdigit() else 0))
+                  except (TimeoutError,urllib.error.URLError):
+                      if attempt==3: raise RuntimeError("network_error") from None
+                      time.sleep(2**(attempt+2))
+          try:
+              with gzip.open(root/"pages.jsonl.gz","wt",encoding="utf-8") as raw:
+                  while True:
+                      m=request(cursor)
+                      items=m["items"]
+                      total=m["total-results"]
+                      if expected is None: expected=total
+                      report["pages"].append({"total":total,"returned":len(items)})
+                      raw.write(json.dumps(m,ensure_ascii=False)+"\n")
+                      if total!=expected: raise RuntimeError("count_changed")
+                      for w in items:
+                          doi=str(w.get("DOI") or "").strip().lower()
+                          if not doi or doi in seen: raise RuntimeError("missing_or_duplicate_doi")
+                          seen.add(doi)
+                          for u in w.get("update-to") or []:
+                              if str(u.get("type","")).lower()=="retraction":
+                                  relations+=1
+                                  sources[str(u.get("source") or "unspecified")]+=1
+                      if len(items)<500: break
+                      cursor=m.get("next-cursor")
+                      if not cursor: raise RuntimeError("cursor_missing")
+                      time.sleep(0.5)
+                  if len(seen)!=expected: raise RuntimeError("incomplete_count")
+                  if relations==0: raise RuntimeError("no_retraction_relations")
+                  report["status"]="complete"
+          except Exception as e:
+              error=str(e) if type(e) is RuntimeError else type(e).__name__
+          report.update({"error":error,"expected":expected,"unique_doi_records":len(seen),"retraction_relations":relations,"relation_sources":dict(sources),"finished":now()})
+          report["sha256_pages"]=hashlib.file_digest(open(root/"pages.jsonl.gz","rb"),"sha256").hexdigest()
+          (root/"summary.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+          print(json.dumps({k:v for k,v in report.items() if k!="pages"},ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v5
+        with:
+          name: f8-crossref-global
+          path: f8-crossref/
+          retention-days: 14
+          if-no-files-found: error
