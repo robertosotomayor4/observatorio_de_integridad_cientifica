@@ -565,12 +565,101 @@ function activeOpenAlexRecord(core, enriched) {
   return record;
 }
 
+// F8 candidate, public-facing allowlisted metadata. No changes to quantitative or human review data.
+const F8_CACHE = new Map();
+const F8_CUTOFF = "16 de diciembre de 2026 (hora de Perú)";
+function f8Chunk(jid) {
+  let h = 2166136261;
+  for (const c of String(jid || "")) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return (h & 255).toString(16).padStart(2, "0");
+}
+async function loadF8Journal(jid) {
+  const chunk = f8Chunk(jid);
+  if (!F8_CACHE.has(chunk)) F8_CACHE.set(chunk, (async () => {
+    const base = `data/retractions_f8/${chunk}.json`;
+    try {
+      if (typeof window.DecompressionStream === "function" || typeof window.pako?.ungzip === "function") {
+        try {
+          const gz = await fetch(`${base}.gz`);
+          if (!gz.ok) throw new Error("F8 gzip unavailable");
+          return await decodeGzipJson(gz);
+        } catch (_) { /* plain JSON fallback */ }
+      }
+      const r = await fetch(base);
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (_) { return null; }
+  })());
+  const data = await F8_CACHE.get(chunk);
+  if (!data) F8_CACHE.delete(chunk); // permit a later retry; never substitute an empty complete result.
+  return data?.records?.[jid] || null;
+}
+function f8Compatible(record, active) {
+  const key = v => String(v || "").split("/").filter(Boolean).at(-1) || "";
+  if (!record || !active || !Array.isArray(record.works)) return false;
+  if (record.mode !== active.integration_mode || Boolean(record.shared) !== Boolean(active.shared_source)) return false;
+  if (key(record.source_id) !== key(active.source?.id)) return false;
+  if (record.query_status === "not_attributable") return record.works.length === 0;
+  return record.mode === "F6" && !record.shared && !!key(record.source_id) && ["complete_with_findings", "complete_no_findings", "partial"].includes(record.query_status);
+}
+function f8CoverageText(complementary) {
+  const r = complementary?.f8;
+  if (!r) return "";
+  if (r.query_status === "not_attributable") return "La identidad o el alcance del vínculo no permite atribuir los resultados de la consulta de OpenAlex a esta ficha.";
+  if (r.query_status === "partial") return "Consulta de retractaciones de OpenAlex incompleta; no es posible concluir ausencia de hallazgos.";
+  if (r.query_status === "complete_no_findings") return `Sin obras marcadas como retractadas en OpenAlex para esta fuente al corte del ${F8_CUTOFF}.`;
+  return `Consulta OpenAlex completa al corte del ${F8_CUTOFF}: ${integerFormat(r.works.length)} obra(s) incorporable(s) y ${integerFormat(r.reserved || 0)} registro(s) bajo reserva.`;
+}
+function f8CoverageHtml(complementary) {
+  if (!complementary?.f8) return "";
+  return `<p class="automated-caveat"><strong>Cobertura de OpenAlex:</strong> ${escapeHtml(f8CoverageText(complementary))} La recuperación se limita a la fuente principal vinculada; no encontrar registros no demuestra ausencia de retractaciones ni avala a la revista. Las evidencias previas de Crossref se conservan.</p>`;
+}
+function f8EditorialEvent(item) {
+  const sources = item.sources || [];
+  const cr = item.crossref_provenance || [];
+  const labels = ["OpenAlex"];
+  if (sources.includes("Retraction Watch")) labels.push("Retraction Watch");
+  if (sources.includes("Crossref")) {
+    const from = [];
+    if (cr.includes("publisher")) from.push("editor");
+    if (cr.includes("retraction-watch")) from.push("Retraction Watch");
+    labels.push(from.length ? `Crossref (${from.join(" y ")})` : "Crossref");
+  }
+  const workDoi = normalizeDoi(item.doi);
+  const noticeDoi = normalizeDoi(item.notice_doi);
+  return { type:"retraction", severity:"high_signal", workDoi, workId:item.work_id || "", noticeDoi,
+    noticeTitle:"", workTitle:cleanEditorialDisplayTitle(item.title || ""),
+    title:cleanEditorialDisplayTitle(item.title || "") || "Obra marcada como retractada",
+    date:item.date_source === "Crossref" ? "" : (item.retraction_date || ""), dateSource:item.date_source === "Crossref" ? "" : (item.date_source || ""), dateDiscrepancy:!!item.date_discrepancy,
+    crossrefDates:item.crossref_dates || [], publicationDate:item.publication_date || "",
+    reason:item.reason_rw ? `Retraction Watch: ${item.reason_rw}` : "", source:labels.join(" · "),
+    url:safeDoiUrl(noticeDoi || workDoi || item.work_id), metadataSource:"f8", sourcePriority:1,
+    f8Only:sources.length === 1 && sources[0] === "OpenAlex" };
+}
+function mergeF8EditorialEvent(current, incoming) {
+  if (!current) return incoming;
+  const r = {...current};
+  // Preserve the already published pilot evidence and keep distinct notice/date pairs.
+  for (const k of ["workDoi","workId","workTitle","title","publicationDate","reason","url"]) if (!r[k] && incoming[k]) r[k] = incoming[k];
+  if (!r.noticeDoi && !r.date) { r.noticeDoi=incoming.noticeDoi; r.date=incoming.date; r.dateSource=incoming.dateSource; }
+  else if (r.noticeDoi === incoming.noticeDoi && !r.date) { r.date=incoming.date; r.dateSource=incoming.dateSource; }
+  r.dateDiscrepancy=!!(r.dateDiscrepancy || incoming.dateDiscrepancy || (r.noticeDoi && r.noticeDoi === incoming.noticeDoi && r.date && incoming.date && r.date !== incoming.date));
+  r.crossrefDates=[...new Set([...(r.crossrefDates || []), ...(r.noticeDoi === incoming.noticeDoi ? incoming.crossrefDates : [])])];
+  const labels = incoming.source.split(" · ");
+  const covered = (current.metadataSource === "publisher" && labels.some(x=>x.includes("Crossref (editor"))) ||
+    (current.metadataSource === "retraction-watch" && labels.some(x=>x.includes("Retraction Watch"))) || labels.includes(current.source);
+  if (current.source && !covered) labels.push(current.source);
+  r.source=[...new Set(labels)].join(" · "); r.f8Only=false;
+  return r;
+}
+
 async function loadComplementaryForJournal(journal) {
   const manifest = await loadOpenAlexManifest();
-  const [pilotRecords, corePayload, enrichedPayload] = await Promise.all([
+  const [pilotRecords, corePayload, enrichedPayload, f8Record] = await Promise.all([
     loadComplementaryData(),
     loadOpenAlexShard("core", journal.detail_chunk, manifest),
-    loadOpenAlexShard("enriched", journal.detail_chunk, manifest)
+    loadOpenAlexShard("enriched", journal.detail_chunk, manifest),
+    loadF8Journal(journal.journal_id)
   ]);
   const pilot = pilotRecords[journal.journal_id] || {};
   const core = (corePayload.records || {})[journal.journal_id] || null;
@@ -579,6 +668,7 @@ async function loadComplementaryForJournal(journal) {
   delete output.openalex;
   const mergedOpenAlex = activeOpenAlexRecord(core, enriched);
   if (mergedOpenAlex) output.openalex = mergedOpenAlex;
+  if (f8Compatible(f8Record, mergedOpenAlex)) output.f8 = f8Record;
   return Object.keys(output).length ? output : null;
 }
 
@@ -1554,7 +1644,7 @@ function automatedEditorialEventIdentity(event) {
   const workDoi = normalizeDoi(event.workDoi || event.work_doi);
   const noticeDoi = normalizeDoi(event.noticeDoi || event.notice_doi);
   const fallback = normalize([event.title, event.noticeTitle, event.notice_title, event.date, event.notice_date].filter(Boolean).join("|"));
-  return `${type}|${workDoi || noticeDoi || fallback}`;
+  return `${type}|${workDoi || event.workId || noticeDoi || fallback}`;
 }
 
 function mergeAutomatedEditorialEvent(current, incoming) {
@@ -1634,7 +1724,8 @@ function normalizedAutomatedEditorialEvents(complementary) {
     });
   });
 
-  (complementary.openalex?.retracted_works || []).forEach(item => {
+  // A complete F8 cut supersedes legacy OpenAlex flags (which sometimes included the notices). Crossref pilot remains intact.
+  (complementary.f8 ? [] : (complementary.openalex?.retracted_works || [])).forEach(item => {
     const workDoi = normalizeDoi(item.doi);
     add({
       type: "retraction",
@@ -1653,6 +1744,11 @@ function normalizedAutomatedEditorialEvents(complementary) {
     });
   });
 
+  (complementary.f8?.works || []).forEach(item => {
+    const incoming = f8EditorialEvent(item);
+    const key = automatedEditorialEventIdentity(incoming);
+    merged.set(key, mergeF8EditorialEvent(merged.get(key), incoming));
+  });
   return [...merged.values()].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || a.type.localeCompare(b.type));
 }
 
@@ -3029,6 +3125,7 @@ function switchOpenAlexTab(button) {
 }
 
 function automatedPendingText(complementary) {
+  if (complementary?.f8) return f8CoverageText(complementary);
   const crossrefStatus = complementary?.crossref?.status;
   return ["complete_no_findings", "complete_with_findings"].includes(crossrefStatus)
     ? "Sin eventos prioritarios en las consultas realizadas. Búsqueda exhaustiva pendiente"
@@ -3042,6 +3139,9 @@ function automatedQualitativeSectionHtml(complementary, detail) {
 
   if (!complementary) {
     content = `<div class="automated-status not-run"><span>Estado</span><strong>No ejecutada</strong></div>`;
+  } else if (!evidence.length && complementary.f8) {
+    badge = complementary.f8.query_status === "complete_no_findings" ? '<span class="section-result-badge neutral">Sin hallazgos en OpenAlex</span>' : '<span class="section-result-badge pending">Alcance limitado</span>';
+    content = `<div class="automated-status no-results"><span>Resultado</span><strong>${escapeHtml(f8CoverageText(complementary))}</strong></div>`;
   } else if (!evidence.length && complementary.openalex?.integration_mode) {
     badge = '<span class="section-result-badge pending">Consulta pendiente</span>';
     content = `<div class="automated-status not-run"><span>Alcance</span><strong>${escapeHtml(automatedPendingText(complementary))}</strong></div><p class="automated-caveat">Consultar datos bibliométricos no equivale a buscar retractaciones. No encontrar eventos no demuestra su inexistencia ni avala a la revista.</p>`;
@@ -3068,6 +3168,7 @@ function automatedQualitativeSectionHtml(complementary, detail) {
       ${badge}
     </div>
     ${content}
+    ${f8CoverageHtml(complementary)}
   </section>`;
 }
 
@@ -3083,14 +3184,15 @@ function collectAutomatedFindings(complementary, detail) {
   if (!complementary) return [];
   return normalizedAutomatedEditorialEvents(complementary).map(event => ({
     tone: "high",
-    type: editorialEventLabel(event.type),
+    type: event.f8Only ? "Obra marcada como retractada por OpenAlex" : editorialEventLabel(event.type),
     title: cleanEditorialDisplayTitle(event.title) || `${editorialEventLabel(event.type)} documentada`,
     date: event.date || "",
     source: event.source || "Fuente externa",
     url: event.url || "",
     workDoi: event.workDoi || "",
     noticeDoi: event.noticeDoi || "",
-    reason: event.reason || ""
+    reason: event.reason || "",
+    publicationDate: event.publicationDate || "", dateSource: event.dateSource || "", dateDiscrepancy: !!event.dateDiscrepancy, crossrefDates: event.crossrefDates || []
   }));
 }
 
@@ -3101,7 +3203,10 @@ function automatedFindingCardHtml(finding) {
     <div class="finding-type">${escapeHtml(finding.type || "Hallazgo")}</div>
     <h3>${escapeHtml(finding.title || "Sin título")}</h3>
     <dl>
-      ${date ? `<div><dt>${finding.noticeDoi ? "Fecha del aviso" : "Fecha del evento"}</dt><dd>${escapeHtml(date)}</dd></div>` : ""}
+      ${finding.publicationDate ? `<div><dt>Fecha de publicación</dt><dd>${escapeHtml(formatPublicDate(finding.publicationDate))}</dd></div>` : ""}
+      ${date ? `<div><dt>${finding.dateSource ? "Fecha registrada del evento" : finding.noticeDoi ? "Fecha del aviso" : "Fecha del evento"}</dt><dd>${escapeHtml(date)}${finding.dateSource ? ` (${escapeHtml(finding.dateSource)})` : ""}</dd></div>` : ""}
+      ${finding.crossrefDates?.length ? `<div><dt>Fecha(s) de actualización de la relación editorial (Crossref)</dt><dd>${escapeHtml(finding.crossrefDates.join(", "))}</dd></div>` : ""}
+      ${finding.dateDiscrepancy ? `<div><dt>Nota sobre fechas</dt><dd>Las fuentes registran fechas distintas; no se presume que correspondan al mismo momento editorial.</dd></div>` : ""}
       <div><dt>Fuente</dt><dd>${escapeHtml(finding.source || "Fuente no especificada")}</dd></div>
       ${finding.workDoi ? `<div><dt>DOI del artículo</dt><dd>${escapeHtml(finding.workDoi)}</dd></div>` : ""}
       ${finding.noticeDoi ? `<div><dt>DOI del aviso</dt><dd>${escapeHtml(finding.noticeDoi)}</dd></div>` : ""}

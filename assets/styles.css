@@ -2237,3 +2237,12 @@ footer { background: #102d46; }
     overflow-wrap: anywhere;
   }
 }
+/* F8: prevent long evidence labels and identifiers from widening the cards. */
+.qualitative-automated-section .automated-findings,
+.qualitative-automated-section .automated-more > div { grid-template-columns: minmax(0, 1fr); }
+.qualitative-automated-section .automated-finding,
+.qualitative-automated-section .automated-more { min-width: 0; overflow-wrap: anywhere; }
+.qualitative-automated-section .automated-finding dt { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .qualitative-automated-section .automated-finding dl > div { grid-template-columns: minmax(0, 1fr); }
+}
