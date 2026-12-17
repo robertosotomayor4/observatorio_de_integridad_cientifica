@@ -1,0 +1,60 @@
+name: F8 production smoke test
+on:
+  push:
+    branches: [f8-retractaciones-piloto]
+    paths: ['.github/workflows/f8-production-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify live published files and three representative journal pages
+        env:
+          SITE: https://robertosotomayor4.github.io/observatorio_de_integridad_cientifica/
+        run: |
+          python - <<'PY'
+          import os, urllib.request, json, hashlib, gzip, time
+          base=os.environ['SITE']
+          def fetch(path):
+              with urllib.request.urlopen(urllib.request.Request(base+path,headers={'Cache-Control':'no-cache','User-Agent':'Observatorio-F8-verification'}),timeout=40) as r:
+                  assert r.status==200,(path,r.status)
+                  return r.read()
+          index=fetch('?v=20261217-f8')
+          assert b'assets/app.js?v=20261217-f8' in index and b'assets/styles.css?v=20261217-f8' in index
+          assert hashlib.sha256(fetch('assets/app.js?v=20261217-f8')).hexdigest()=='f70e8875a975db3295fc53a6919e3f7d9091a410d641fe2f1b9e9e7e89576202'
+          assert hashlib.sha256(fetch('assets/styles.css?v=20261217-f8')).hexdigest()=='7164b0bf68a2ec9be3efd7b344e2ea9dfe34f62f0293dabc6124b97571cb6120'
+          m=json.loads(fetch('data/retractions_f8/manifest.json?v=20261217-f8'))
+          assert m['version']=='f8-2027' and m['counts']['candidates']==64055 and m['journal_count']==62715
+          def shard(j):
+              h=2166136261
+              for c in j:h=((h^ord(c))*16777619)&0xffffffff
+              return f'{h&255:02x}'
+          for j,expected in [('J00015385',0),('J09671994',2),('J2190572X',8),('J00113840',2)]:
+              path='data/retractions_f8/'+shard(j)+'.json'
+              raw=fetch(path+'?v=20261217-f8')
+              assert gzip.decompress(fetch(path+'.gz?v=20261217-f8'))==raw
+              r=json.loads(raw)['records'][j]
+              assert len(r['works'])==expected
+              print('Live JSON/GZIP verified',j,expected)
+          print('LIVE HTTP ASSETS PASS: app, CSS, index, manifest, four journals')
+          PY
+          command -v google-chrome
+          for j in J00015385 J09671994 J2190572X J00113840; do
+            f="$RUNNER_TEMP/$j.html"
+            google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-gpu --virtual-time-budget=45000 --dump-dom "$SITE?j=$j&v=20261217-f8" > "$f" 2>"$RUNNER_TEMP/$j.chrome.log"
+            python - "$j" "$f" <<'PY'
+          import sys, pathlib, re
+          j, f=sys.argv[1:]
+          s=pathlib.Path(f).read_text()
+          assert 'Cobertura de OpenAlex:' in s, 'Missing F8 coverage '+j
+          assert 'Evaluación cualitativa automatizada' in s and 'Revisión humana' in s, 'Missing journal sections '+j
+          assert 'No fue posible cargar la base de consulta.' not in s
+          expected={'J00015385':2,'J09671994':2,'J2190572X':10,'J00113840':6}[j]
+          found=len(re.findall(r'class="automated-finding high"',s))
+          assert found==expected, (j,found,expected)
+          print('LIVE BROWSER PASS',j,'events',found)
+          PY
+          done
+          echo "F8 PUBLIC SITE SMOKE TEST PASS"
