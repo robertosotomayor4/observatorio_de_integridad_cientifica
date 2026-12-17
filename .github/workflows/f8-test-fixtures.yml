@@ -1,0 +1,26 @@
+name: F8 public fixtures supplement
+on:
+  push:
+    branches: [f8-retractaciones-piloto]
+    paths: ['.github/workflows/f8-test-fixtures.yml']
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 74731a0cc580f835d7ea8528ce15c57409475307
+          persist-credentials: false
+      - run: |
+          mkdir -p supplement/data/complementary supplement/data/openalex_full
+          cp data/complementary/pilot_integrated.json.gz supplement/data/complementary/
+          find data/openalex_full -maxdepth 1 -type f -exec cp {} supplement/data/openalex_full/ \;
+      - uses: actions/upload-artifact@v5
+        with:
+          name: f8-public-fixtures-supplement
+          path: supplement/
+          retention-days: 3
+          if-no-files-found: error
