@@ -1,0 +1,70 @@
+name: F8 piloto retractaciones
+on:
+  push:
+    branches: [f8-retractaciones-piloto]
+    paths: ['.github/workflows/f8-piloto.yml']
+permissions:
+  contents: read
+concurrency:
+  group: f8-piloto-retractaciones
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+    steps:
+      - name: Ejecutar piloto acotado
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, json, urllib.request, urllib.parse, datetime, pathlib
+          key=os.environ.get("OPENALEX_API_KEY")
+          if not key:
+              raise SystemExit("Falta credencial")
+          ids=["S18670189","S99576920","S84847770","S4210190239","S196724125","S4210186571","S4210177177","S4210175031","S966885642","S4210228716","S113867935","S4210230455"]
+          calls=0
+          out={"started":datetime.datetime.now(datetime.timezone.utc).isoformat(),"queries":[]}
+          # Conservative hard cap; no automatic retries or paid top-up.
+          def request(params):
+              global calls
+              if calls>=200: raise RuntimeError("call_cap")
+              calls+=1
+              url="https://api.openalex.org/works?"+urllib.parse.urlencode(dict(params,api_key=key))
+              try:
+                  with urllib.request.urlopen(url,timeout=30) as r:
+                      return json.load(r)
+              except Exception as e:
+                  raise RuntimeError(type(e).__name__) from None
+          def scan(sources):
+              q={"sources":sources,"pages":[],"status":"partial"}
+              out["queries"].append(q)
+              cursor="*"
+              seen=set()
+              try:
+                  while cursor:
+                      if cursor in seen: raise RuntimeError("cursor_repeat")
+                      seen.add(cursor)
+                      p=request({"filter":"is_retracted:true,primary_location.source.id:"+"|".join(sources),"include_pulled":"true","per_page":100,"cursor":cursor})
+                      meta=p["meta"]
+                      q["pages"].append({"meta":meta,"results":p["results"]})
+                      cursor=meta.get("next_cursor")
+                      if not p["results"]: break
+                  q["status"]="complete" if len({w["id"] for page in q["pages"] for w in page["results"]})==q["pages"][0]["meta"]["count"] else "partial"
+              except Exception as e:
+                  q["error"]=type(e).__name__
+          for sid in ids: scan([sid])
+          scan(ids)
+          out["calls"]=calls
+          out["finished"]=datetime.datetime.now(datetime.timezone.utc).isoformat()
+          pathlib.Path("f8-pilot-results.json").write_text(json.dumps(out,ensure_ascii=False))
+          print("Requests:",calls,"Complete queries:",sum(q["status"]=="complete" for q in out["queries"]),"/",len(out["queries"]))
+          PY
+      - uses: actions/upload-artifact@v5
+        with:
+          name: f8-pilot-results
+          path: f8-pilot-results.json
+          retention-days: 7
+          if-no-files-found: error
