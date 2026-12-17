@@ -1,0 +1,109 @@
+name: F8 recuperación global
+on:
+  push:
+    branches: [f8-retractaciones-piloto]
+    paths: ['.github/workflows/f8-global.yml']
+permissions:
+  contents: read
+concurrency:
+  group: f8-global-retractaciones
+  cancel-in-progress: false
+jobs:
+  global:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 74731a0cc580f835d7ea8528ce15c57409475307
+          persist-credentials: false
+      - name: Recuperar y cruzar sin publicar
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os,json,gzip,pathlib,collections,datetime,urllib.request,urllib.parse,decimal,time
+          D=decimal.Decimal
+          key=os.environ.get("OPENALEX_API_KEY")
+          if not key: raise SystemExit("Falta credencial")
+          root=pathlib.Path("f8-output"); root.mkdir()
+          def sid(v): return str(v or "").rstrip("/").split("/")[-1]
+          manifest=json.loads(gzip.decompress(pathlib.Path("data/openalex_full/manifest.json.gz").read_bytes()))
+          records={}
+          index=collections.defaultdict(list)
+          for chunk in manifest["core_chunks"]:
+              shard=json.loads(gzip.decompress(pathlib.Path(f"data/openalex_full/core/{chunk}.json.gz").read_bytes()))
+              for jid,r in shard["records"].items():
+                  if jid in records: raise RuntimeError("duplicate journal")
+                  s=sid((r.get("source") or {}).get("id"))
+                  records[jid]={"source":s,"mode":r.get("integration_mode"),"shared":bool(r.get("shared_source"))}
+                  if s: index[s].append(jid)
+          modes=collections.Counter(r["mode"] for r in records.values())
+          assert len(records)==62715 and modes=={"F6":53791,"P":3592,"C":397,"R":99,"N":4836}
+          eligible={s:js[0] for s,js in index.items() if len(js)==1 and records[js[0]]["mode"]=="F6" and not records[js[0]]["shared"]}
+          report={"base":"74731a0cc580f835d7ea8528ce15c57409475307","started":datetime.datetime.now(datetime.timezone.utc).isoformat(),"modes":dict(modes),"eligible_sources":len(eligible),"status":"partial","calls":0,"cost_usd":"0","pages":[],"filter":{"filter":"is_retracted:true","corpus":"all","include_pulled":"true","per_page":100}}
+          seen=set(); cursors=set(); hits=collections.Counter(); classifications=collections.Counter(); cost=D("0")
+          cursor="*"; expected=None; error=None
+          try:
+              with gzip.open(root/"works.jsonl.gz","wt",encoding="utf-8") as raw,gzip.open(root/"attribution.jsonl.gz","wt",encoding="utf-8") as att:
+                  while cursor:
+                      if report["calls"]>=5000: raise RuntimeError("call_cap")
+                      if cost+D("0.0001")>D("1"): raise RuntimeError("budget_cap")
+                      if cursor in cursors: raise RuntimeError("cursor_repeat")
+                      cursors.add(cursor)
+                      params=dict(report["filter"],cursor=cursor,api_key=key)
+                      url="https://api.openalex.org/works?"+urllib.parse.urlencode(params)
+                      report["calls"]+=1
+                      try:
+                          with urllib.request.urlopen(url,timeout=60) as resp:
+                              p=json.load(resp)
+                              charged=resp.headers.get("X-RateLimit-Cost-USD")
+                              credits=resp.headers.get("X-RateLimit-Credits-Used")
+                              remaining=resp.headers.get("X-RateLimit-Remaining")
+                      except Exception as e:
+                          raise RuntimeError(type(e).__name__) from None
+                      cost+=D(charged) if charged is not None else D(credits)*D("0.0001") if credits is not None else D("0.0001")
+                      report["cost_usd"]=str(cost)
+                      meta=p["meta"]; works=p["results"]
+                      if expected is None: expected=meta["count"]
+                      report["pages"].append({"count":meta["count"],"returned":len(works),"remaining_credits":remaining})
+                      if meta["count"]!=expected: raise RuntimeError("count_changed")
+                      for w in works:
+                          wid=w["id"]
+                          if wid in seen: raise RuntimeError("duplicate_work")
+                          seen.add(wid)
+                          if w.get("is_retracted") is not True: raise RuntimeError("unexpected_flag")
+                          raw.write(json.dumps(w,ensure_ascii=False)+"\n")
+                          s=sid(((w.get("primary_location") or {}).get("source") or {}).get("id"))
+                          alternate=sorted({sid((loc.get("source") or {}).get("id")) for loc in (w.get("locations") or []) if isinstance(loc,dict)} & set(index))
+                          jid=eligible.get(s)
+                          kind="eligible_primary" if jid else "retained_or_shared" if s in index else "alternate_only" if alternate else "outside_or_unmapped"
+                          classifications[kind]+=1
+                          if jid: hits[jid]+=1
+                          if kind!="outside_or_unmapped":
+                              att.write(json.dumps({"work_id":wid,"doi":w.get("doi"),"source":s,"journal_id":jid,"classification":kind,"alternate_sources":alternate},ensure_ascii=False)+"\n")
+                      cursor=meta.get("next_cursor")
+                      if not works:
+                          if len(seen)!=expected: raise RuntimeError("premature_end")
+                          break
+                      if not cursor: break
+                      if remaining is not None and D(remaining)<1: raise RuntimeError("remaining_budget")
+                      time.sleep(0.15)
+              if len(seen)!=expected: raise RuntimeError("incomplete_count")
+              report["status"]="complete"
+          except Exception as e:
+              error=str(e) if type(e) is RuntimeError else type(e).__name__
+          report.update({"error":error,"expected":expected,"unique_works":len(seen),"classifications":dict(classifications),"journals_with_hits":len(hits),"finished":datetime.datetime.now(datetime.timezone.utc).isoformat()})
+          with gzip.open(root/"journal_mapping.json.gz","wt",encoding="utf-8") as f: json.dump(records,f)
+          (root/"hits.json").write_text(json.dumps(hits))
+          (root/"summary.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps({k:v for k,v in report.items() if k!="pages"},ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v5
+        with:
+          name: f8-global-results
+          path: f8-output/
+          retention-days: 14
+          if-no-files-found: error
