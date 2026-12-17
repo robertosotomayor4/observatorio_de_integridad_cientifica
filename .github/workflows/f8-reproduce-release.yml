@@ -1,0 +1,203 @@
+name: F8 reproduce approved public data for release
+on:
+  push:
+    branches: [f8-retractaciones-piloto]
+    paths: ['.github/workflows/f8-reproduce-release.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  reproduce:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE: 74731a0cc580f835d7ea8528ce15c57409475307
+      STAGED: f265f24a24f28b0090d016a28b038ee93f4af762
+      INPUT: ${{ runner.temp }}/f8-input
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: f265f24a24f28b0090d016a28b038ee93f4af762
+          persist-credentials: true
+      - uses: actions/download-artifact@v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49953946519
+          name: f8-global-results
+          path: ${{ runner.temp }}/f8-input/oa
+      - uses: actions/download-artifact@v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49978811547
+          name: f8-crossref-global
+          path: ${{ runner.temp }}/f8-input/crossref
+      - name: Retrieve identical public RW snapshot
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, pathlib, urllib.request, urllib.parse
+          p=pathlib.Path(os.environ['INPUT'])
+          target=p/'retraction_watch.csv'
+          expected='9e63ffa897f3020e9e8181f870ec90431be7f75410ae2354d44204d8a0842b25'
+          base='https://gitlab.com/crossref/retraction-watch-data/-/raw/'
+          api='https://gitlab.com/api/v4/projects/crossref%2Fretraction-watch-data/repository/commits?'
+          def get(url):
+              return urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Observatorio-F8/2027'}),timeout=150)
+          refs=[]
+          try:
+              q=urllib.parse.urlencode({'path':'retraction_watch.csv','since':'2026-12-15T00:00:00Z','until':'2026-12-17T23:59:59Z','per_page':10})
+              with get(api+q) as f:
+                  refs=[r['id'] for r in json.load(f) if '2026-12-16' in (r.get('title','')+' '+r.get('message',''))]
+          except Exception as e:
+              print('Date-specific ref unavailable; checking current public snapshot by digest',type(e).__name__)
+          for ref in (refs[:1] or ['main']):
+              with get(base+ref+'/retraction_watch.csv') as r, target.open('wb') as f:
+                  import shutil
+                  shutil.copyfileobj(r,f)
+              if hashlib.sha256(target.read_bytes()).hexdigest()==expected:
+                  print('RW snapshot SHA256 verified');break
+          else:
+              raise SystemExit('Source snapshot differs from approved input; release stopped')
+          PY
+      - name: Verify immutable input members
+        run: |
+          python - <<'PY'
+          import os, pathlib, hashlib
+          p=pathlib.Path(os.environ['INPUT'])
+          hashes={
+            'oa/attribution.jsonl.gz':'f040e4bfdea2c0de550497aff641e1d39613d220a5020846c67c8658863926ef',
+            'oa/hits.json':'12090708578b308521ec56a5f6616ac7d0bc151b0f8a35abe88feda4b19b9066',
+            'oa/journal_mapping.json.gz':'13ae39ed2b21fc3bf6a855e2bf75b4dbbadf737032335ecbd34eeb471bb32e07',
+            'oa/summary.json':'6db49eba19745c550245f9292d68adf64357e327eea640cb3d70ff1adc68dcf5',
+            'oa/works.jsonl.gz':'5b9870e540f8c19c2248e23fc65e38ab1ae6fb63db7f77b1a87e37efeec6464c',
+            'crossref/pages.jsonl.gz':'7fb67e06bb7708606c443366a56af4517725c2db21875b0ed6aeea8a35f56046',
+            'crossref/summary.json':'f2b708a3e9c9386ba8f413f97d8b25546ae82c8cb9f0dbc03a8c0f4beb67e0bb',
+            'retraction_watch.csv':'9e63ffa897f3020e9e8181f870ec90431be7f75410ae2354d44204d8a0842b25'}
+          for name,digest in hashes.items():
+              with (p/name).open('rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==digest,name
+          print('All eight input member hashes verified')
+          PY
+      - name: Reproduce approved derived data; require exact 256-shard digest
+        run: |
+          python - <<'PY'
+          import csv, collections as C, datetime as T, gzip, hashlib as H, json as J, pathlib as P, re, os, unicodedata as U
+          p=P.Path(os.environ['INPUT']); out=P.Path('data/retractions_f8'); assert not out.exists(); out.mkdir(parents=True)
+          def lines(f):
+            with gzip.open(f,'rt',encoding='utf-8') as g:
+              for l in g:yield J.loads(l)
+          def load(f):return J.loads(f.read_text(encoding='utf-8'))
+          def valid(s):return bool(re.fullmatch(r'10\.\d{4,9}/\S+',str(s or '')))
+          def doi(v):
+            s=re.sub(r'^(https?://(dx\.)?doi\.org/|doi:\s*)','',str(v or '').strip().lower());return s if valid(s) else ''
+          def pmid(v):
+            s=str(v or '').strip().rstrip('/').split('/')[-1];return s if s.isdigit() and int(s)>0 else ''
+          def norm(s):return ' '.join(re.findall(r'\w+',U.normalize('NFKC',str(s or '')).casefold()))
+          def iso(v):
+            for fmt in ('%Y-%m-%d','%m/%d/%Y %H:%M','%m/%d/%Y'):
+              try:return T.datetime.strptime(str(v or ''),fmt).date().isoformat()
+              except ValueError:pass
+            return ''
+          def slug(j):
+            h=2166136261
+            for c in j:h=((h^ord(c))*16777619)&0xffffffff
+            return f'{h&255:02x}'
+          rw=C.defaultdict(list);rp=C.defaultdict(list);rn=set();notices=set()
+          with open(p/'retraction_watch.csv',encoding='utf-8-sig',newline='') as f:
+            for r in csv.DictReader(f):
+              d=doi(r['OriginalPaperDOI']);n=doi(r['RetractionDOI']);q=pmid(r['OriginalPaperPubMedID']);t=r['RetractionNature'];e={'id':r['Record ID'],'type':t,'date':r['RetractionDate'],'notice':n,'reason':r['Reason'],'doi':d,'title':r['Title']}
+              if d:rw[d].append(e)
+              if q:rp[q].append(e)
+              if n and n!=d:
+                notices.add(n)
+                if t.strip()=='Retraction':rn.add(n)
+          cr=C.defaultdict(set);cn=set();crdates=C.defaultdict(set)
+          for page in lines(p/'crossref/pages.jsonl.gz'):
+            for w in page['items']:
+              n=doi(w.get('DOI'))
+              for u in w.get('update-to') or []:
+                d=doi(u.get('DOI'))
+                if str(u.get('type','')).lower()=='retraction' and d and n and d!=n:
+                  cr[d].add((n,u.get('source') or 'unspecified'));cn.add(n)
+                d=str(u.get('DOI') or '').strip().lower(); nn=str(w.get('DOI') or '').strip().lower()
+                if u.get('type')=='retraction' and valid(d) and valid(nn) and d!=nn:
+                  dp=(u.get('updated') or {}).get('date-parts') or []
+                  if dp and len(dp[0])==3:
+                    try:crdates[d,nn].add(T.date(*dp[0]).isoformat())
+                    except (TypeError,ValueError):pass
+          attr={r['work_id']:r['journal_id'] for r in lines(p/'oa/attribution.jsonl.gz') if r['classification']=='eligible_primary'}
+          with gzip.open(p/'oa/journal_mapping.json.gz','rt',encoding='utf-8') as f:mapping=J.load(f)
+          hits=load(p/'oa/hits.json');summary=load(p/'oa/summary.json');assert summary['status']=='complete' and summary['base']==os.environ['BASE'] and summary['unique_works']==summary['expected']==92232 and len(mapping)==62715 and sum(hits.values())==68447 and len(attr)==68447
+          assert load(p/'crossref/summary.json')['status']=='complete'
+          idx=C.defaultdict(list)
+          for j,r in mapping.items():
+            if r['source']:idx[r['source']].append(j)
+          eligible={js[0] for js in idx.values() if len(js)==1 and mapping[js[0]]['mode']=='F6' and not mapping[js[0]]['shared']};assert len(eligible)==53125
+          base=[];hold=[];seen=set()
+          for w in lines(p/'oa/works.jsonl.gz'):
+            if w['id'] not in attr:continue
+            d=doi(w.get('doi'));q=pmid((w.get('ids') or {}).get('pmid'));e=rw.get(d,[]);pe=rp.get(q,[]) if q else [];reasons=[]
+            if d in rn or d in cn:reasons.append('posible_aviso')
+            if w.get('type') not in ('article','review'):reasons.append('tipo_documental_fuera_del_subconjunto')
+            if any(x['type']=='Reinstatement' for x in e+pe):reasons.append('reincorporacion_por_verificar')
+            if d and any(x['doi'] and x['doi']!=d for x in pe):reasons.append('conflicto_doi_pmid')
+            if not d:reasons.append('sin_doi_reserva')
+            if d and d in seen:reasons.append('doi_repetido')
+            if d:seen.add(d)
+            r={'journal_id':attr[w['id']],'work_id':w['id'],'doi':d,'pmid':q,'title':w.get('title'),'publication_date':w.get('publication_date'),'rw':e,'crossref':[{'notice':n,'source':s} for n,s in sorted(cr.get(d,()))]}
+            if reasons:hold.append((r,reasons))
+            else:base.append(r)
+          assert len(base)==64049 and len(hold)==4398
+          used={r['doi'] for r in base};reserves=C.Counter();recovered=0
+          for r,reasons in hold:
+            es=rp.get(r['pmid'],[]) if r['pmid'] else [];ds={x['doi'] for x in es if x['doi']};match=[x for x in es if x['type']=='Retraction' and norm(x['title'])==norm(r['title']) and norm(r['title'])]
+            if reasons==['sin_doi_reserva'] and match and len(ds)<=1 and not any(x['type']=='Reinstatement' for x in es) and not any(d in notices or d in used for d in ds):
+              r['rw']=es;r['doi']=next(iter(ds),'');key=r['doi'] or r['work_id'];assert key not in used;used.add(key);base.append(r);recovered+=1
+            else:reserves[r['journal_id']]+=1
+          assert recovered==13 and len(base)==64062
+          pat=re.compile(r'^\s*(?:\[?\s*retraction\s*(?:notice|note|of|to|for|:|—|–|\-)|notice of retraction|statement of retraction|withdrawal notice|corrigendum|erratum)',re.I)
+          records=C.defaultdict(list);counts=C.Counter();additional=0
+          for r in base:
+            j=r['journal_id'];d=r['doi'];wid=r['work_id'];rs=[x for x in r['rw'] if x['type']=='Retraction'];cs=r['crossref']
+            assert j in eligible and not any(x['type']=='Reinstatement' for x in r['rw'])
+            if pat.search(r['title'] or '') and not (rs or cs):reserves[j]+=1;additional+=1;continue
+            chosen=sorted(rs,key=lambda x:(not bool(iso(x.get('date'))),iso(x.get('date')),str(x.get('id'))));chosen=chosen[0] if chosen else {}
+            ns=sorted({x.get('notice') for x in rs+cs if valid(x.get('notice')) and x.get('notice')!=d});n=chosen.get('notice') if chosen.get('notice') in ns else (ns[0] if not chosen and len(ns)==1 else '')
+            reason='; '.join(x.strip() for x in str(chosen.get('reason') or '').split(';') if x.strip());date=iso(chosen.get('date'));source='Retraction Watch' if date else '';dates=crdates.get((d,n),set()) if n else set()
+            if not date and len(dates)==1:date=next(iter(dates));source='Crossref'
+            diff=bool(date and dates and any(x!=date for x in dates));provenance=['OpenAlex']+(['Retraction Watch'] if rs else [])+(['Crossref'] if cs else [])
+            rec={'work_id':wid,'doi':d,'title':str(r.get('title') or ''),'publication_date':iso(r['publication_date']),'notice_doi':n or '','retraction_date':date,'date_source':source,'date_discrepancy':diff,'crossref_dates':sorted(dates),'reason_rw':reason,'sources':provenance,'crossref_provenance':sorted({str(x.get('source') or 'unspecified') for x in cs}),'notice_dois':ns,'rw_record_ids':sorted({str(x['id']) for x in rs if x.get('id')})}
+            records[j].append(rec);counts['candidates']+=1;counts['with_event_date']+=bool(date);counts['with_reason']+=bool(reason);counts['with_doi']+=bool(d);counts['without_doi']+=not bool(d);counts['oa_only']+=len(provenance)==1;counts['date_from_rw']+=source=='Retraction Watch';counts['date_from_crossref']+=source=='Crossref';counts['date_discrepancy']+=diff
+          assert additional==7 and counts['candidates']==64055 and sum(reserves.values())==4392 and all(len(records.get(j,[]))+reserves[j]==hits.get(j,0) for j in eligible)
+          shards=C.defaultdict(dict);status=C.Counter();with_candidates=sum(bool(v) for v in records.values())
+          for j,r in mapping.items():
+            h=hits.get(j,0);rr=reserves[j];works=sorted(records.get(j,[]),key=lambda x:(x['retraction_date'],x['doi'],x['work_id']));st='not_attributable' if j not in eligible else 'complete_with_findings' if h else 'complete_no_findings';status[st]+=1;shards[slug(j)][j]={'source_id':r['source'],'mode':r['mode'],'shared':r['shared'],'query_status':st,'retrieved_primary':h if j in eligible else None,'reserved':rr if j in eligible else None,'works':works}
+          agg=[]
+          for k,rows in sorted(shards.items()):
+            raw=J.dumps({'records':rows},ensure_ascii=False,separators=(',',':')).encode();name=f'{k}.json';(out/name).write_bytes(raw)
+            with open(out/(name+'.gz'),'wb') as f:
+              with gzip.GzipFile(fileobj=f,mode='wb',mtime=0,filename='') as g:g.write(raw)
+            assert gzip.decompress((out/(name+'.gz')).read_bytes())==raw;agg.append(f'{name} {H.sha256(raw).hexdigest()}\n')
+          digest=H.sha256(''.join(agg).encode()).hexdigest()
+          print('Computed JSON digest',digest)
+          assert len(agg)==256 and digest=='e04a5d1d63b2a7dbb6459c90ed4444362d202b03049aadb9011ecb8fa8bb5bf6', 'Derived data differ from approved local candidate; no push'
+          manifest={'version':'f8-2027','base_commit':summary['base'],'query_cutoff_utc':summary['finished'],'scope':'OpenAlex corpus=all; is_retracted=true; primary_location.source; atribución única F6; contraste Crossref y RW 2026-12-16','status_counts':dict(status),'counts':dict(counts),'journal_count':len(mapping),'journals_with_candidates':with_candidates,'reserved_primary':sum(reserves.values()),'excluded_exclusive_pending':33,'additional_notice_reserves':additional,'chunks':sorted(shards),'note':'La consulta completa no acredita ausencia de retractaciones; no se extiende a todos los eventos de Crossref/RW.'}
+          (out/'manifest.json').write_text(J.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8');print(J.dumps({'status_counts':status,'counts':counts,'journals_with_candidates':with_candidates,'json_sha256_aggregate':digest},ensure_ascii=False))
+          PY
+      - name: Commit only approved public derived files to release branch
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$STAGED"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE"
+          test "$(git ls-remote origin refs/heads/f8-publicacion-2027 | cut -f1)" = "$STAGED"
+          test "$(git hash-object assets/app.js)" = f5bb2c6fdc35d434b334bb579983c20514c1d47a
+          test "$(git hash-object assets/styles.css)" = 7094fecc0550410505c3724a7ee77ae7f1eae3ed
+          test "$(git hash-object index.html)" = aa8cba3a4c2fccb089abc8e49c0edc081ecd2bd4
+          node --check assets/app.js
+          git add -- data/retractions_f8
+          test "$(git diff --cached --name-only | wc -l)" = 513
+          git diff --cached --name-only | python -c "import sys,re; a=sys.stdin.read().splitlines(); assert all(re.fullmatch(r'data/retractions_f8/(?:[0-9a-f]{2}\.json(?:\.gz)?|manifest\.json)',x) for x in a)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "F8: add exact validated retraction evidence shards"
+          git push origin HEAD:refs/heads/f8-publicacion-2027
+          echo "Release branch staged at $(git rev-parse HEAD); main unchanged"
