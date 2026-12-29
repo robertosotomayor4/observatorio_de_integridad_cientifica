@@ -22,5 +22,7 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "id": "./index.html",
+  "scope": "./"
 }
