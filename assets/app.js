@@ -1107,10 +1107,20 @@ function f267InstallIndex(){
   frame=0;if(!layout||!layout.isConnected)return;
   const targets=sections();if(targets.some(t=>!t))return;
   const styles=getComputedStyle(layout);
-  const edge=(parseFloat(styles.getPropertyValue("--f267-top"))||0)+(media.matches?(parseFloat(styles.getPropertyValue("--f267-mobile-bar"))||0):0)+30;
+  // F269: use a reading line inside the visible content, not the top pixel.
+  const top=(parseFloat(styles.getPropertyValue("--f267-top"))||0)+(media.matches?(parseFloat(styles.getPropertyValue("--f267-mobile-bar"))||0):0);
+  const edge=top+Math.min(220,Math.max(80,(window.innerHeight-top)*0.30));
+  const rects=targets.map(t=>t.getBoundingClientRect());
+  const anchor=F267_SECTIONS.findIndex(([id])=>location.hash==="#"+id);
+  const atEnd=window.scrollY>0&&window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-3;
+  const margin=anchor>=0?(parseFloat(getComputedStyle(targets[anchor]).scrollMarginTop)||0):0;
+  const aligned=anchor>=0&&rects[anchor].bottom>top&&(Math.abs(rects[anchor].top-margin)<=6||(atEnd&&rects[anchor].top>=margin-6&&rects[anchor].top<=edge));
   let selected=0;
-  if(window.scrollY>0&&window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-3)selected=targets.length-1;
-  else targets.forEach((t,i)=>{if(t.getBoundingClientRect().top<=edge)selected=i;});
+  if(atEnd&&!aligned)selected=targets.length-1;
+  else if(aligned)selected=anchor;
+  else rects.forEach((r,i)=>{if(r.top<=edge&&r.bottom>top)selected=i;});
+  // Keep the preceding section if the first visible heading has not reached the reading line.
+  if(!aligned&&selected===0&&rects[0].bottom<=top)rects.forEach((r,i)=>{if(r.top<=edge)selected=i;});
   const id=F267_SECTIONS[selected][0];
   for(const a of index.querySelectorAll("nav a")){if(a.hash==="#"+id)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current");}
   index.querySelector(".f267-current").textContent=F267_SECTIONS[selected][1];
