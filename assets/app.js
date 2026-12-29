@@ -353,6 +353,7 @@ function clearSelection() {
   const url = new URL(location.href);
   url.searchParams.delete("j");
   url.searchParams.delete("q");
+  if(F267_SECTIONS.some(([id])=>url.hash==="#"+id))url.hash="";
   history.replaceState({}, "", url);
   $.query.focus();
 }
@@ -610,7 +611,7 @@ function f8CoverageText(complementary) {
   if (r.query_status === "not_attributable") return "La identidad o el alcance del vínculo no permite atribuir los resultados de la consulta de OpenAlex a esta ficha.";
   if (r.query_status === "partial") return "Consulta de retractaciones de OpenAlex incompleta; no es posible concluir ausencia de hallazgos.";
   if (r.query_status === "complete_no_findings") return `Sin obras marcadas como retractadas en OpenAlex para esta fuente al corte del ${F8_CUTOFF}.`;
-  return `Consulta OpenAlex completa al corte del ${F8_CUTOFF}: ${integerFormat(r.works.length)} obra(s) incorporable(s) y ${integerFormat(r.reserved || 0)} registro(s) bajo reserva.`;
+  return `Consulta completada en OpenAlex al ${F8_CUTOFF}: publicaciones identificadas, ${integerFormat(r.works.length)}; registros pendientes de atribución o verificación, ${integerFormat(r.reserved || 0)}.`;
 }
 function f8CoverageHtml(complementary) {
   if (!complementary?.f8) return "";
@@ -1004,6 +1005,8 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
   const impactHistory = impactHistoryHtml(journal, detail, sourceAvailability)+f259JcrImpact(journal);
   const timelineSection = f231HistoryHtml(journal,detail,events,sources);
   return `
+    <div class="f267-layout">
+    ${f199NavHtml()}
     <article class="journal-sheet f199-sheet" id="${escapeHtml(journal.journal_id)}">
       <header class="journal-sheet-header">
         <div class="journal-heading-main">
@@ -1023,7 +1026,6 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
         ${infoItem("Área principal", journal.primary_area)}
         ${infoItem("Áreas registradas", journal.all_areas)}
       </div></details>
-      ${f199NavHtml()}
       ${f231IndexHtml(journal,detail,sources,reading,scopeNote,reviewNote)}
       
       ${timelineSection}
@@ -1070,14 +1072,85 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
         <a href="#searchSection">Realizar otra búsqueda</a>
       </div>
     </article>
+    </div>
   `;
 }
 
 // F199 integration candidate. Release ceiling fixed to the known release year; no year rollover from browser clock.
 const F199_PARTIAL_YEAR = 2026;
+// F267: restore the approved 229 index without changing data or section order.
+const F267_SECTIONS=[
+ ["f226-resumen","Lo que encontramos"],["f199-indexacion","Indexación"],
+ ["f199-cronologia","Historia de la revista"],["f199-impacto","Impacto y posición"],
+ ["f199-produccion","Producción y alcance"],["f199-cuantitativa","Análisis de indicadores"],
+ ["f199-detector","Detección automática"],["f199-humana","Revisión especializada"]
+];
 function f199NavHtml(){
-  return '<nav class="f199-nav" aria-label="Secciones de la ficha"><a href="#f226-resumen">Lo que encontramos</a><a href="#f199-indexacion">Indexación</a><a href="#f199-cronologia">Historia de la revista</a><a href="#f199-impacto">Impacto y posición</a><a href="#f199-produccion">Producción y alcance</a><a href="#f199-cuantitativa">Análisis de indicadores</a><a href="#f199-detector">Detección automática</a><a href="#f199-humana">Revisión especializada</a></nav>';
+ const links=F267_SECTIONS.map(([id,label],i)=>'<a href="#'+id+'"'+(i===0?' aria-current="location"':'')+'>'+label+'</a>').join("");
+ return '<aside class="f267-side" aria-label="Índice de la ficha"><h2 class="f267-index-title">Contenido de la ficha</h2><details class="f267-index" open><summary><span class="f267-mobile-label">Ir a una sección</span><span class="f267-current">Lo que encontramos</span></summary><nav aria-label="Secciones de la ficha">'+links+'</nav></details></aside>';
 }
+function f267InstallIndex(){
+ const view=document.getElementById("journalContent");if(!view)return;
+ const media=window.matchMedia("(max-width:870px)");
+ let layout=null,index=null,frame=0,resize=null;
+ const sections=()=>F267_SECTIONS.map(([id])=>layout?.querySelector("#"+id));
+ function measure(){
+  if(!layout)return;
+  const header=document.querySelector(".oic-header");
+  const headerHeight=header&&["sticky","fixed"].includes(getComputedStyle(header).position)?Math.ceil(header.getBoundingClientRect().height):0;
+  const summary=index.querySelector("summary");
+  const summaryHeight=media.matches?Math.ceil(summary.getBoundingClientRect().height):0;
+  layout.style.setProperty("--f267-top",headerHeight+"px");
+  layout.style.setProperty("--f267-mobile-bar",summaryHeight+"px");
+ }
+ function update(){
+  frame=0;if(!layout||!layout.isConnected)return;
+  const targets=sections();if(targets.some(t=>!t))return;
+  const styles=getComputedStyle(layout);
+  const edge=(parseFloat(styles.getPropertyValue("--f267-top"))||0)+(media.matches?(parseFloat(styles.getPropertyValue("--f267-mobile-bar"))||0):0)+30;
+  let selected=0;
+  if(window.scrollY>0&&window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-3)selected=targets.length-1;
+  else targets.forEach((t,i)=>{if(t.getBoundingClientRect().top<=edge)selected=i;});
+  const id=F267_SECTIONS[selected][0];
+  for(const a of index.querySelectorAll("nav a")){if(a.hash==="#"+id)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current");}
+  index.querySelector(".f267-current").textContent=F267_SECTIONS[selected][1];
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(update);}
+ function setMode(){if(!index)return;index.open=!media.matches;measure();schedule();}
+ function mount(){
+  const next=view.querySelector(".f267-layout");if(next===layout)return;
+  resize?.disconnect();layout=next;index=layout?.querySelector(".f267-index")||null;
+  if(!index)return;
+  setMode();
+  if(typeof ResizeObserver==="function"){
+   resize=new ResizeObserver(()=>{measure();schedule();});
+   const header=document.querySelector(".oic-header");if(header)resize.observe(header);
+   resize.observe(index.querySelector("summary"));
+  }
+  schedule();
+ }
+ view.addEventListener("click",e=>{
+  const a=e.target.closest('a[href^="#"]');
+  if(!layout||!a||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+  const id=a.hash.slice(1);if(!F267_SECTIONS.some(s=>s[0]===id))return;
+  const target=layout.querySelector("#"+id);if(!target)return;
+  if(media.matches)index.open=false;
+  measure();
+  if(!target.hasAttribute("tabindex"))target.setAttribute("tabindex","-1");
+  requestAnimationFrame(()=>{target.focus({preventScroll:true});schedule();});
+ });
+ view.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&media.matches&&index?.open&&index.contains(e.target)){e.preventDefault();index.open=false;index.querySelector("summary").focus();schedule();}
+ });
+ view.addEventListener("toggle",()=>{measure();schedule();},true);
+ window.addEventListener("scroll",schedule,{passive:true});
+ window.addEventListener("resize",()=>{measure();schedule();},{passive:true});
+ window.addEventListener("hashchange",schedule);
+ media.addEventListener("change",setMode);
+ new MutationObserver(mount).observe(view,{childList:true});mount();
+}
+document.addEventListener("DOMContentLoaded",f267InstallIndex);
+
 function f199DetectorLabel(complementary){
   if(!complementary)return "Consulta no realizada";
   if(collectAutomatedFindings(complementary).length)return "Hallazgos registrados";
@@ -2441,9 +2514,13 @@ function scimagoPersistenceMetric(journal, detail) {
     }
     const label = ended ? "Señal histórica de producción" : "Persistencia de la producción";
     const value = candidate ? String(candidate.year) : "1 año";
+    const nextObserved = candidate && context.series.find(item=>Number(item.year)===Number(candidate.year)+1 && hasMetricValue(item.total_docs_year));
+    const followup = nextObserved
+      ? `En ${nextObserved.year} se registraron ${integerFormat(Number(nextObserved.total_docs_year))} documentos. La evaluación integrada no registra una señal persistente.`
+      : "No se dispone de datos del año siguiente para comprobar la continuidad del crecimiento. La evaluación integrada no registra una señal persistente.";
     const note = candidate
-      ? `La producción pasó de ${integerFormat(candidate.previousValue)} documentos en ${candidate.previousYear} a ${integerFormat(candidate.currentValue)} en ${candidate.year}. En los años siguientes no se mantuvo un nivel comparable, por lo que no se considera una señal persistente.`
-      : "La señal apareció en un solo año de la ventana evaluada y no se considera persistente.";
+      ? `La producción pasó de ${integerFormat(candidate.previousValue)} documentos en ${candidate.previousYear} a ${integerFormat(candidate.currentValue)} en ${candidate.year}. ${followup}`
+      : "La señal se registra en un solo año de la ventana evaluada; no se ha identificado persistencia.";
     return { label, value, note, tone: ended ? "historical" : "normal" };
   }
   return { label: "Persistencia de la producción", value: "Sin señal persistente", note: "No se detectó crecimiento atípico repetido.", tone: "normal" };
@@ -3109,9 +3186,7 @@ function qualitativeHtml(review) {
     ], "neutral");
   }
 
-  return humanReviewOverviewHtml([
-    { label: "Estado", value: "No iniciado" }
-  ], "neutral");
+  return '<p class="f267-human-explanation">El Observatorio aún no ha realizado una revisión especializada de esta revista. Esto no constituye una señal favorable ni desfavorable.</p>';
 }
 
 function humanEvidenceCardHtml(item) {
@@ -3236,7 +3311,7 @@ function openAlexSectionHtml(openalex, journal, detail) {
       ${narrative}
       ${charts}
       ${quality}
-      ${assessment.incomplete && Object.values(openalex.top || {}).some(items => Array.isArray(items) && items.length) ? `<p class="chart-context-note">Descriptores obtenidos del registro incompleto enlazado en OpenAlex. Pueden no representar de forma exhaustiva la actividad de la revista.</p>` : ""}
+      ${assessment.incomplete && Object.values(openalex.top || {}).some(items => Array.isArray(items) && items.length) ? `<p class="chart-context-note">Los temas, países e instituciones proceden de datos incompletos de OpenAlex y pueden no representar toda la actividad de la revista.</p>` : ""}
       ${openAlexExplorerHtml(openalex.top || {})}
       ${f199OpenAlexAdvancedHtml(openalex, assessment, !!annualOA)}
       <div class="openalex-source-note">
@@ -3301,7 +3376,7 @@ function openAlexCoverageAssessment(openalex, journal, detail) {
   }
 
   const explanation = incomplete
-    ? `El registro enlazado no representa de forma suficiente la actividad reciente de la revista: ${reasons.join("; ")}. Puede existir fragmentación, desactualización o una asignación incompleta de publicaciones en OpenAlex. Por ello, la serie se conserva solo como referencia histórica y no se utiliza para calcular tendencias ni alertas.`
+    ? `Los datos de OpenAlex disponibles no reflejan suficientemente la actividad reciente de la revista: ${reasons.join("; ")}. Puede existir fragmentación, desactualización o una asignación incompleta de publicaciones en OpenAlex. Por ello, la serie se conserva solo como referencia histórica y no se utiliza para calcular tendencias ni alertas.`
     : historicalOnly
       ? "La serie de OpenAlex se conserva como información histórica descriptiva y no se utiliza para establecer el comportamiento actual de la revista."
       : "La serie reciente de OpenAlex presenta continuidad suficiente para una lectura descriptiva complementaria.";
@@ -3484,14 +3559,28 @@ function openAlexExplorerHtml(top) {
   </div>`;
 }
 
+const f267CountryNames=new Map();
+function f267CountryName(name){
+ if(typeof name!=="string"||!name)return name;
+ if(!f267CountryNames.size&&typeof Intl.DisplayNames==="function"){
+  const en=new Intl.DisplayNames(["en"],{type:"region",fallback:"none"}),es=new Intl.DisplayNames(["es"],{type:"region",fallback:"none"});
+  for(let a=65;a<=90;a++)for(let b=65;b<=90;b++){
+   const code=String.fromCharCode(a,b),label=en.of(code),translated=es.of(code);
+   if(label&&translated){f267CountryNames.set(label.toLowerCase(),translated);f267CountryNames.set(code.toLowerCase(),translated);}
+  }
+  for(const [from,to] of [["Turkey","Turquía"],["South Korea","Corea del Sur"],["North Korea","Corea del Norte"],["United States of America","Estados Unidos"],["Russia","Rusia"]])f267CountryNames.set(from.toLowerCase(),to);
+ }
+ return f267CountryNames.get(name.trim().toLowerCase())||name;
+}
 function openAlexRankPanel(key, title, items, active) {
   const maximum = Math.max(...items.map(item => Number(item.count) || 0), 1);
   return `<section class="openalex-tab-panel" data-openalex-panel="${escapeHtml(key)}" ${active ? "" : "hidden"}>
     <h3>${escapeHtml(title)}</h3>
+    <p class="f267-rank-note">Las barras comparan los recuentos mostrados, no porcentajes del total.</p>
     <div class="openalex-rank-list">
       ${items.map((item, index) => {
         const width = Math.max(4, Math.round(((Number(item.count) || 0) / maximum) * 100));
-        return `<div class="openalex-rank-item"><div class="openalex-rank-label"><span>${index + 1}. ${escapeHtml(item.name)}</span><strong>${integerFormat(item.count)}</strong></div><div class="openalex-rank-track"><span style="width:${width}%"></span></div></div>`;
+        return `<div class="openalex-rank-item"><div class="openalex-rank-label"><span>${index + 1}. ${escapeHtml(key==="Países"?f267CountryName(item.name):item.name)}</span><strong>${integerFormat(item.count)}</strong></div><div class="openalex-rank-track"><span style="width:${width}%"></span></div></div>`;
       }).join("")}
     </div>
   </section>`;
@@ -4034,8 +4123,11 @@ async function apiSelect(id,noScroll=false){
   STATE.selected=journal;$.query.value=journal.preferred_title;$.clear.hidden=false;
   if(E6.block[id]){$.journalContent.innerHTML='<article class="journal-sheet"><h1>Ficha en revisión</h1><p>'+escapeHtml(E6.block[id])+'</p></article>';return;}
   $.journalContent.innerHTML=journalHtml(journal,detail,complementary,humanReview);
-  const u=new URL(location.href);u.searchParams.delete("q");u.searchParams.set("j",id);history.replaceState({},"",u);
-  if(!noScroll)window.scrollTo({top:$.journalView.offsetTop-88,behavior:"smooth"});
+  const u=new URL(location.href);u.searchParams.delete("q");u.searchParams.set("j",id);
+  if(!noScroll&&F267_SECTIONS.some(([id])=>u.hash==="#"+id))u.hash="";
+  history.replaceState({},"",u);
+  if(!noScroll)window.scrollTo({top:$.journalView.offsetTop-Math.ceil(document.querySelector(".oic-header")?.getBoundingClientRect().height||76)-12,behavior:"smooth"});
+  else if(F267_SECTIONS.some(([id])=>u.hash==="#"+id))requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById(u.hash.slice(1))?.scrollIntoView({block:"start"})));
  }catch(e){if(seq===apiSeq&&e.name!=="AbortError")$.journalContent.textContent=e.message;}
  finally{if(seq===apiSeq)$.journalLoading.hidden=true;}
 }

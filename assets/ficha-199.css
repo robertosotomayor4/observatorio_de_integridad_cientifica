@@ -144,3 +144,36 @@
 #journalContent .f256-note{margin:14px 0;padding:12px 14px;background:#fff7e8;border-left:4px solid #a87525;border-radius:4px;color:#5a421d}
 #journalContent .f256-caution{font-size:13px;color:#40596b;margin:14px 0 0;line-height:1.5}
 @media(max-width:640px){#journalContent .f256-reading-row{grid-template-columns:1fr;gap:4px;padding:12px 0}}
+
+/* F267 — approved 229 navigation, isolated from portal and pre-search UI. */
+#journalView:has(.f267-layout){width:min(1360px,calc(100% - 36px))}
+.f267-layout{--f267-top:76px;--f267-mobile-bar:50px;display:grid;grid-template-columns:minmax(185px,218px) minmax(0,1fr);gap:20px;align-items:start}
+.f267-layout>.journal-sheet{min-width:0}
+.f267-side{position:sticky;top:calc(var(--f267-top) + 16px);align-self:start;min-width:0;max-height:calc(100vh - var(--f267-top) - 32px);overflow:auto;border:1px solid #d4dce2;background:white;border-radius:9px;padding:16px 0;font-family:"OIC Open Sans",Arial,sans-serif;box-shadow:0 3px 12px #071e3308}
+.f267-index-title{font:700 13px/1.4 "OIC Montserrat",Arial,sans-serif;color:#526577;margin:0 15px 12px}
+.f267-index>summary{display:none}
+.f267-index nav{display:flex;flex-direction:column;gap:2px}
+.f267-index nav a{display:block;color:#243f58;text-decoration:none;padding:11px 12px;border-left:3px solid transparent;font-size:14px;line-height:1.35;min-height:42px;overflow-wrap:anywhere}
+.f267-index nav a:hover{background:#f1f5f8}
+.f267-index nav a[aria-current="location"]{background:#fff4e8;border-left-color:#d9640a;color:#914000;font-weight:700}
+.f267-index :is(a,summary):focus-visible{outline:3px solid #14649a;outline-offset:-3px}
+.f267-layout .journal-sheet :is(#f226-resumen,[id^="f199-"]){scroll-margin-top:calc(var(--f267-top) + 20px)}
+.f267-layout .journal-sheet [tabindex="-1"]:focus-visible{outline:2px solid #14649a;outline-offset:-3px}
+.f267-human-explanation{margin:0;color:#384f62;line-height:1.65}
+.f267-rank-note{font-size:.82rem;color:#526577;margin:8px 0 12px}
+@media(max-width:870px){
+ #journalView:has(.f267-layout){width:calc(100% - 28px)}
+ .f267-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+ .f267-side{position:sticky;top:var(--f267-top);z-index:40;max-height:none;overflow:visible;margin:0;padding:0;border-radius:8px;box-shadow:0 3px 12px #071e331a}
+ .f267-index-title{display:none}
+ .f267-index>summary{display:flex;align-items:center;gap:7px;flex-wrap:wrap;list-style:none;padding:10px 13px;min-height:50px;cursor:pointer;color:#243f58}
+ .f267-index>summary::-webkit-details-marker{display:none}
+ .f267-mobile-label{font-size:12px;color:#526577}
+ .f267-current{font-size:14px;font-weight:700;flex:1;min-width:100px}
+ .f267-index>summary::after{content:"▾";font-size:18px;line-height:1;color:#24465f}
+ .f267-index[open]>summary::after{content:"▴"}
+ .f267-index[open] nav{max-height:min(50vh,420px);overflow:auto;border-top:1px solid #dce3e7;overscroll-behavior:contain}
+ .f267-index:not([open]) nav{display:none}
+ .f267-index nav a{min-height:44px;padding:12px 15px}
+ .f267-layout .journal-sheet :is(#f226-resumen,[id^="f199-"]){scroll-margin-top:calc(var(--f267-top) + var(--f267-mobile-bar) + 16px)}
+}
