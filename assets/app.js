@@ -248,14 +248,14 @@ function renderSuggestions() {
   STATE.activeSuggestion = -1;
 
   if (!STATE.suggestions.length) {
-    $.suggestions.innerHTML = '<div class="suggestion-empty">No se encontraron coincidencias. Revise el título o el ISSN.</div>';
+    $.suggestions.innerHTML = '<div class="suggestion-empty" role="option" aria-disabled="true">No se encontraron coincidencias. Revise el título o el ISSN.</div>';
     $.suggestions.hidden = false;
     $.query.setAttribute("aria-expanded", "true");
     return;
   }
 
   $.suggestions.innerHTML = STATE.suggestions.map((journal, index) => `
-    <button class="suggestion" type="button" role="option" data-suggestion-index="${index}" aria-selected="false">
+    <button class="suggestion" type="button" role="option" id="suggestion-${index}" data-suggestion-index="${index}" aria-selected="false">
       <span class="suggestion-title">${highlight(journal.preferred_title, query)}</span>
       <span class="suggestion-issn">ISSN/eISSN: ${escapeHtml(publicIssnDisplay(journal.issns))}</span>
     </button>
@@ -271,18 +271,20 @@ function renderSuggestions() {
 
 function setActiveSuggestion(index) {
   STATE.activeSuggestion = index;
+  $.query.removeAttribute("aria-activedescendant");
   const buttons = [...$.suggestions.querySelectorAll("[data-suggestion-index]")];
   buttons.forEach((button, buttonIndex) => {
     const active = buttonIndex === index;
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", String(active));
-    if (active) button.scrollIntoView({ block: "nearest" });
+    if (active) { $.query.setAttribute("aria-activedescendant", button.id); button.scrollIntoView({ block: "nearest" }); }
   });
 }
 
 function hideSuggestions() {
   $.suggestions.hidden = true;
   $.query.setAttribute("aria-expanded", "false");
+  $.query.removeAttribute("aria-activedescendant");
   STATE.activeSuggestion = -1;
 }
 
@@ -991,66 +993,50 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
   const scopeNote=e41Note(journal,detail);
   const reviewNote=reading ? reading[3] : E6.notes[journal.journal_id];
   const publicTitle = publicJournalTitle(journal.preferred_title);
-  const timelineEvents = combinedTimelineEvents(journal, detail, complementary);
-  const hasEvents = timelineEvents.length > 0;
   const displayQuantStatus = effectiveQuantitativeStatus(journal, detail);
   const quantScope = quantitativeEvaluationScope(journal, detail);
   const humanReview = applyLocalHumanReviewDemo(effectiveHumanReview(journal, humanReviewRecord));
-  const officialSection = evaluationSummaryHtml(journal, detail, complementary, humanReview);
+  const events = f231History(journal,detail,complementary);
+  const sources = f231Sources(journal,detail,reading,events.official);
+  const officialSection = f199SummaryHtml(journal,detail,complementary,humanReview,sources,events.editorial);
   const sourceAvailability = bibliometricSourceAvailability(journal, detail);
   const productionHistory = productionHistoryHtml(journal, detail, sourceAvailability);
-  const impactHistory = impactHistoryHtml(journal, detail, sourceAvailability);
-  const coverageSeriesNote = coverageSeriesStartNote(journal, detail);
-  const timelineSection = hasEvents ? `
-    <section class="journal-section timeline-section">
-      <div class="section-heading">
-        <div><p class="section-kicker">Historia documentada</p><h2>Cronología de eventos relevantes</h2></div>
-      </div>
-      <p class="timeline-intro">Reúne inicios y finales de cobertura, cambios de estado, reincorporaciones y otros eventos editoriales documentados en las fuentes consultadas.</p>
-      ${timelineHtml(timelineEvents)}
-      ${coverageSeriesNote}
-    </section>` : "";
-
+  const impactHistory = impactHistoryHtml(journal, detail, sourceAvailability)+f259JcrImpact(journal);
+  const timelineSection = f231HistoryHtml(journal,detail,events,sources);
   return `
-    <article class="journal-sheet" id="${escapeHtml(journal.journal_id)}">
+    <article class="journal-sheet f199-sheet" id="${escapeHtml(journal.journal_id)}">
       <header class="journal-sheet-header">
         <div class="journal-heading-main">
           <div>
             <p class="sheet-kicker">Revista seleccionada</p>
             <h1>${escapeHtml(publicTitle)}</h1>
             <p class="journal-identifiers"><strong>ISSN/eISSN:</strong> ${escapeHtml(journal.issns || "No disponible")}</p>
+            ${journal.primary_area ? '<p class="f231-area">'+escapeHtml(journal.primary_area)+'</p>' : ''}
           </div>
         </div>
       </header>
 
-      <div class="general-grid">
+      ${officialSection}
+      <details class="f231-metadata"><summary>Datos editoriales y áreas de conocimiento</summary><div class="general-grid">
         ${infoItem("Editorial", publicPublisherName(journal.publisher))}
         ${infoItem("País", journal.country)}
         ${infoItem("Área principal", journal.primary_area)}
         ${infoItem("Áreas registradas", journal.all_areas)}
-      </div>
-
-      ${reviewNote ? '<aside class="e6-note"><strong>Nota de revisión</strong><p>'+escapeHtml(reviewNote)+'</p></aside>' : ''}
-      ${scopeNote ? '<aside class="e6-note"><strong>'+escapeHtml(scopeNote[0])+'</strong><p>'+escapeHtml(scopeNote[1])+'</p></aside>' : ''}
-      ${officialSection}
-
-      <section class="journal-section sources-section">
-        <div class="section-heading">
-          <div><p class="section-kicker">Cobertura y situación vigente</p><h2>Estado en las fuentes</h2></div>
-        </div>
-        <div class="source-list">
-          ${sourceRow("scopus", "Scopus / SCImago", (reading ? {...scopusStatus(journal),label:reading[2]} : scopusStatus(journal)), journal.scopus_coverage ? `Cobertura registrada: ${formatCoverageDisplay(journal.scopus_coverage)}` : "", "")}
-          ${sourceRow("wos", "Web of Science / InCites", wosStatus(journal, detail), wosSourceExtra(journal, detail), "")}
-          ${sourceRow("doaj", "DOAJ", doajStatus(journal), "", journal.doaj_url)}
-        </div>
-        ${inactiveWithoutEventNote(journal)}
-      </section>
-
+      </div></details>
+      ${f199NavHtml()}
+      ${f231IndexHtml(journal,detail,sources,reading,scopeNote,reviewNote)}
+      
       ${timelineSection}
-
-      <section class="journal-section quantitative-section">
+      <div id="f199-impacto">
+        ${impactHistory || '<section class="journal-section"><h2>Impacto y posición de la revista</h2><p>No hay indicadores disponibles en esta ficha.</p></section>'}
+      </div>
+      <div id="f199-produccion">
+        ${productionHistory}
+        ${openAlexSectionHtml(complementary?.openalex, journal, detail) || '<section class="journal-section"><h2>Producción científica y alcance · OpenAlex</h2><p>No hay información de OpenAlex disponible para esta ficha.</p></section>'}
+      </div>
+      <section class="journal-section quantitative-section" id="f199-cuantitativa">
         <div class="section-heading">
-          <div><p class="section-kicker">Análisis bibliométrico</p><h2>Evaluación cuantitativa</h2></div>
+          <div><p class="section-kicker">Análisis bibliométrico</p><h2>Análisis de indicadores de la revista</h2></div>
           <span class="quant-badge ${quantClass(displayQuantStatus)}">${escapeHtml(detailedQuantitativeLabel(journal, detail))}</span>
         </div>
         <div class="quant-summary">
@@ -1058,37 +1044,27 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
             <span class="label">Alcance de los datos</span>
             <strong>${escapeHtml(quantScope.label)}</strong>
           </div>
-          <p>${escapeHtml(quantitativeInterpretation(journal, detail))}</p>
+          <p>${escapeHtml(f199QuantitativeText(displayQuantStatus,quantScope))}</p>
         </div>
-        ${journal.bibliometric_support === "High - validation" && displayQuantStatus === "No quantitative signals" ? `
-          <div class="support-note">
-            <span aria-hidden="true">✓</span>
-            <div><span class="support-label">Lectura complementaria</span><strong>Indicadores bibliométricos favorables</strong><p>La revista se encuentra vigente en Scopus y Web of Science, presenta una trayectoria bibliométrica sólida, se ubica en cuartiles altos y no muestra anomalías cuantitativas con los datos disponibles. En términos analíticos, este perfil sugiere un menor nivel de riesgo para la toma de decisiones, pero no constituye una garantía concluyente ni reemplaza la revisión cualitativa y editorial.</p></div>
-          </div>` : ""}
-        ${metricsHtml(journal, detail, sourceAvailability)}
+        ${f256QuantitativeHtml(journal, detail, sourceAvailability, displayQuantStatus)}
       </section>
+      <div id="f199-detector">${automatedQualitativeSectionHtml(complementary, detail)}</div>
 
-      ${productionHistory}
-
-      ${impactHistory}
-
-      ${openAlexSectionHtml(complementary?.openalex, journal, detail)}
-
-      ${automatedQualitativeSectionHtml(complementary, detail)}
 
       <aside class="interpretation-note">
         <strong>Interpretación responsable</strong>
-        <p>Las señales y los hallazgos no prueban por sí solos una mala práctica. Su ausencia tampoco garantiza integridad. Revise los estados oficiales, el alcance de los datos y las evidencias.</p>
+        <p>Para valorar la revista, revise en conjunto su indexación, sus indicadores y las evidencias disponibles.</p>
       </aside>
 
-      <section class="journal-section qualitative-human-section">
+      <section class="journal-section qualitative-human-section" id="f199-humana">
         <div class="section-heading">
-          <div><p class="section-kicker">Revisión especializada</p><h2>Evaluación cualitativa humana</h2></div>
+          <div><h2>Revisión especializada</h2></div>
           ${humanReviewSectionBadge(humanReview)}
         </div>
         ${qualitativeHtml(humanReview)}
       </section>
 
+      <p class="f199-source-note">Fuentes y periodos identificados junto a los datos. Consulte la <a href="metodologia.html">metodología</a> y el <a href="alcance.html">alcance</a> para conocer los criterios de análisis.</p>
       <div class="sheet-actions">
         <button type="button" class="secondary-button" data-copy-journal="${escapeHtml(journal.journal_id)}">Copiar enlace de esta ficha</button>
         <a href="#searchSection">Realizar otra búsqueda</a>
@@ -1097,6 +1073,311 @@ function journalHtml(journal, detail, complementary, humanReviewRecord) {
   `;
 }
 
+// F199 integration candidate. Release ceiling fixed to the known release year; no year rollover from browser clock.
+const F199_PARTIAL_YEAR = 2026;
+function f199NavHtml(){
+  return '<nav class="f199-nav" aria-label="Secciones de la ficha"><a href="#f226-resumen">Lo que encontramos</a><a href="#f199-indexacion">Indexación</a><a href="#f199-cronologia">Historia de la revista</a><a href="#f199-impacto">Impacto y posición</a><a href="#f199-produccion">Producción y alcance</a><a href="#f199-cuantitativa">Análisis de indicadores</a><a href="#f199-detector">Detección automática</a><a href="#f199-humana">Revisión especializada</a></nav>';
+}
+function f199DetectorLabel(complementary){
+  if(!complementary)return "Consulta no realizada";
+  if(collectAutomatedFindings(complementary).length)return "Hallazgos registrados";
+  if(complementary.f8){
+    if(complementary.f8.query_status==="complete_no_findings")return "Sin hallazgos en OpenAlex";
+    return "Consulta limitada";
+  }
+  return complementary.crossref?.status === "complete_no_findings" && !complementary.openalex ? "Sin hallazgos en Crossref" : "Consulta pendiente o limitada";
+}
+
+// F231 presentation only. Existing official status and event sources remain authoritative.
+function f231EventType(e){return e.event_type_normalized||e.event_type||"";}
+function f231Provider(s){
+ const v=String(s||"").trim().toLowerCase();
+ return v==="scopus"?"scopus":v==="wos"||v==="web of science"||v==="incites"?"wos":v==="doaj"?"doaj":"other";
+}
+function f231OfficialProvider(j){
+ const parts=String(j.official_sources||"").trim().split(/\s*(?:[,;|/+]|\s+y\s+)\s*/i).filter(Boolean);
+ return parts.length===1?f231Provider(parts[0]):"other";
+}
+function f231History(j,d,c){
+ const combined=combinedTimelineEvents(j,d,null);
+ const scopus=scopusStatus(j),known=scopus.tone==="active"||scopus.tone==="removed";
+ const official=combined.filter(e=>!(e.synthetic_coverage&&f231Provider(e.source)==="scopus"&&!known)&&!(e.synthetic_coverage&&f231Provider(e.source)==="wos"));
+ // A coverage end is not a withdrawal date. Retain both when documented separately.
+ const end=extractCoverageYears(j.scopus_coverage).end;
+ if(scopus.tone==="removed"&&end&&!official.some(e=>f231Provider(e.source)==="scopus"&&f231EventType(e)==="Coverage end")){
+  official.push({source:"Scopus",event_type:"Coverage end",event_year:end,title:"Último año de cobertura registrada: "+end,reason:"El año de cobertura y la fecha oficial de retiro son datos distintos.",synthetic_coverage:true});
+ }
+ const editorial=normalizedAutomatedEditorialEvents(c).map(e=>{
+  const markOnly=!!e.f8Only||e.metadataSource==="openalex";
+  return {source:e.source||"Fuente externa",event_type:e.type,event_date:markOnly?"":e.date||"",markOnly,editorial:true,title:markOnly?"Obra marcada como retractada por OpenAlex":editorialEventLabel(e.type),dateSource:e.dateSource||"",count:1};
+ });
+ return {official,editorial,series:combined.filter(e=>e.synthetic_coverage&&f231Provider(e.source)==="wos")};
+}
+function f231Sources(j,d,reading,official){
+ const sc={...scopusStatus(j)},wo={...wosStatus(j,d)},oa={...doajStatus(j)};
+ if(reading)sc.label=reading[2];
+ const coverage=j.scopus_coverage?formatCoverageDisplay(j.scopus_coverage):"";
+ const sEnd=sourceSeriesValues(d?.sjr,"sjr").at(-1)?.year;
+ let scExtra=coverage?"Cobertura registrada: "+coverage:"";
+ if(sc.tone==="absent"&&(pendingSource(j.scopus_status)||E6.conf.includes(j.journal_id)||E6.acc.includes(j.journal_id))){
+  scExtra=coverage?"Rango consignado: "+coverage+"; vigencia o identidad pendiente de confirmar.":sEnd?"SCImago registra datos hasta "+sEnd+". Identidad y vigencia en Scopus pendientes de confirmar.":"";
+ }
+ const doajEvents=official.filter(e=>f231Provider(e.source)==="doaj");
+ const reinst=doajEvents.filter(e=>f231EventType(e)==="Added"&&eventValue(e)>0&&timelineEventLabel(e,doajEvents)==="Reincorporación").sort((a,b)=>eventValue(a)-eventValue(b)).at(-1);
+ let doajExtra="";
+ if(j.doaj_status==="Current (withdrawal history)"){
+  oa.label="Vigente en DOAJ";
+  doajExtra=reinst?"Reincorporada: "+formatEventDate(reinst)+".":"Antecedente de retiro; fecha de reincorporación no confirmada.";
+ }
+ return [{key:"scopus",name:"Scopus",status:sc,extra:scExtra},{key:"wos",name:"WoS",status:wo,extra:wosSourceExtra(j,d)},{key:"doaj",name:"DOAJ",status:oa,extra:doajExtra,reinst}];
+}
+function f231IndexText(sources,j){
+ const active=sources.filter(s=>s.status.tone==="active"&&s.status.label==="Vigente en "+s.name).map(s=>s.name);
+ const absent=sources.filter(s=>s.status.label==="Revista no indexada en "+s.name).map(s=>s.name);
+ const others=sources.filter(s=>!active.includes(s.name)&&!absent.includes(s.name)).map(s=>s.name+": "+s.status.label);
+ let parts=[];
+ if(active.length)parts.push("Vigente en "+joinSpanish(active)+".");
+ if(others.length)parts.push(others.join("; ")+".");
+ if(absent.length)parts.push("No figura en "+(absent.length===2?absent.join(" ni en "):joinSpanish(absent))+".");
+ const oa=sources.find(x=>x.key==="doaj");
+ if(oa.reinst&&j.doaj_status==="Current (withdrawal history)")parts.push("Reincorporada a DOAJ: "+formatEventDate(oa.reinst)+".");
+ else if(j.doaj_status==="Current (withdrawal history)")parts.push("Con antecedente de retiro de DOAJ.");
+ if(j.official_status==="Current removal"&&!sources.some(s=>s.status.tone==="removed"))parts.push("Existe un registro de retiro oficial vigente; consulte los detalles por fuente.");
+ if(j.official_status==="Pending verification")parts.push("Retiro oficial por verificar.");
+ if(j.official_status==="Historical removal"&&j.doaj_status!=="Current (withdrawal history)")parts.push("Existe un antecedente histórico de retiro.");
+ return parts.join(" ")||"Estado por confirmar.";
+}
+function f259SjrSummary(j,d){
+ if(!bibliometricSourceAvailability(j,d).scimago)return "Sin datos del SJR disponibles.";
+ const series=sourceSeriesValues(d?.sjr,"sjr"),end=sourceCoverageEnd(j,d,"scimago");
+ if(!series.length)return "Sin datos del SJR disponibles.";
+ const inCoverage=end?series.filter(x=>Number(x.year)<=end):series;
+ const ref=inCoverage.length?inCoverage.at(-1):series.at(-1);
+ const q=ref.quartile;
+ return (q&&/^Q[1-4]$/i.test(q)?q+" en "+ref.year+" · ":"")+ "SJR "+sjrNumberFormat(ref.sjr)+(q&&/^Q[1-4]$/i.test(q)?"":" en "+ref.year)+(end&&Number(ref.year)>end?" (posterior a la cobertura)":Number(ref.year)<2025?" (último dato del periodo disponible)":"");
+}
+function f231SummaryImpact(j,d){
+ const sjr=f259SjrSummary(j,d), jcr=[];
+ if(hasMetricValue(j.jif_current))jcr.push("JIF "+numberFormat(j.jif_current)+(j.jif_quartile?" · "+j.jif_quartile:""));
+ if(hasMetricValue(j.jci))jcr.push("JCI "+numberFormat(j.jci)+(j.jci_quartile?" · "+j.jci_quartile:""));
+ const a=sjr.startsWith("Sin datos")?(jcr.length?"":sjr):sjr;
+ return [a,jcr.length?"JCR: "+jcr.join("; "):""].filter(Boolean).join(" | ");
+}
+function f259JcrImpact(j){
+ if(!hasMetricValue(j.jif_current)&&!hasMetricValue(j.jci))return "";
+ const rows=[];
+ if(hasMetricValue(j.jif_current))rows.push(["Factor de impacto (JIF)",numberFormat(j.jif_current)+(j.jif_quartile?" · "+j.jif_quartile:"")+". Indicador de citación de la revista; corresponde al valor disponible en el corte consultado."]);
+ if(hasMetricValue(j.jci))rows.push(["Indicador de citación de la revista (JCI)",numberFormat(j.jci)+(j.jci_quartile?" · "+j.jci_quartile:"")+". Compara el impacto de citación normalizado de la revista; 1 equivale al promedio de referencia."]);
+ return '<section class="journal-section impact-history-section"><div class="section-heading"><div><h2>Impacto y posición · JCR</h2><p>Los indicadores de citación no certifican la calidad ni la integridad editorial.</p></div></div><div class="f256-reading"><dl>'+rows.map(([k,v])=>'<div class="f256-reading-row"><dt>'+escapeHtml(k)+'</dt><dd>'+escapeHtml(v)+'</dd></div>').join("")+'</dl></div></section>';
+}
+function f231EditorialSummary(c,events){
+ if(!events.length){
+  if(!c)return "Consulta no realizada.";
+  if(c.f8?.query_status==="complete_no_findings")return "No se localizaron avisos en los registros consultados.";
+  if(c.crossref?.status==="complete_no_findings")return "No se localizaron avisos en Crossref; otras consultas pueden estar pendientes.";
+  return "Consulta pendiente o de alcance limitado.";
+ }
+ const counts={},labels={retraction:["retractación","retractaciones"],expression_of_concern:["expresión de preocupación","expresiones de preocupación"],withdrawal:["retiro de artículo","retiros de artículos"],removal:["remoción","remociones"],marked:["obra marcada como retractada por OpenAlex","obras marcadas como retractadas por OpenAlex"],other:["otro aviso","otros avisos"]};
+ for(const e of events){const k=e.markOnly?"marked":Object.hasOwn(labels,e.event_type)?e.event_type:"other";counts[k]=(counts[k]||0)+1;}
+ return joinSpanish(Object.keys(labels).filter(k=>counts[k]).map(k=>integerFormat(counts[k])+" "+labels[k][counts[k]===1?0:1]))+".";
+}
+function f199SummaryHtml(journal,detail,complementary,humanReview,sources,editorial){
+ const events=sources&&editorial?null:f231History(journal,detail,complementary);
+ sources=sources||f231Sources(journal,detail,e38Reading(journal,detail),events.official);
+ editorial=editorial||events.editorial;
+ const q=effectiveQuantitativeStatus(journal,detail),scope=quantitativeEvaluationScope(journal,detail);
+ const hs=normalizedHumanReviewStatus(humanReview),hr=normalizedHumanReviewResult(humanReview);
+ let result=hs==="Culminada"?(hr==="Sin hallazgos"?"Revisión concluida: sin hallazgos en el alcance revisado.":hr?"Revisión concluida: "+hr+".":"Revisión concluida."):(hs==="No iniciado"?"Aún sin revisión humana concluida.":hs+".");
+ const items=[
+ ["Indexación",f231IndexText(sources,journal),sources.some(s=>s.status.tone==="removed")?"removed":"neutral","f199-indexacion"],
+ ["Impacto y posición",f231SummaryImpact(journal,detail),"neutral","f199-impacto"],
+ ["Evaluación bibliométrica",publicQuantitativeLabel(journal,detail)+(q==="No quantitative signals"&&scope.partial?" (evaluación parcial).":""),quantClass(q),"f199-cuantitativa"],
+ ["Avisos sobre artículos",f231EditorialSummary(complementary,editorial),"neutral","f199-detector"],
+ ["Revisión humana",result,hr==="Observada"?"removed":"neutral","f199-humana"]];
+ return '<section class="journal-section a926-summary" id="f226-resumen"><h2>Lo que encontramos</h2><div class="a926-grid">'+items.map(([label,value,tone,id])=>'<a class="a926-brief '+escapeHtml(tone)+'" href="#'+id+'"><span>'+escapeHtml(label)+'</span><strong>'+escapeHtml(value)+'</strong></a>').join("")+'</div></section>';
+}
+function f231IndexHtml(j,d,sources,reading,scopeNote,reviewNote){
+ const provider=f231OfficialProvider(j),meta=officialMeta(j);
+ let placed=false;
+ const cards=sources.map(s=>{
+  const inside=meta&&provider===s.key&&s.status.tone==="removed"?meta:"";
+  if(inside)placed=true;
+  return '<div class="source-row '+s.key+' '+escapeHtml(s.status.tone)+'"><div class="source-name"><span class="source-dot" aria-hidden="true"></span><strong>'+escapeHtml(s.name)+'</strong></div><div class="source-state"><strong>'+escapeHtml(s.status.label)+'</strong>'+(s.extra?'<span>'+escapeHtml(s.extra)+'</span>':"")+inside+'</div></div>';
+ }).join("");
+ // Only the exact approved internal supplement note is excluded from the reader view.
+ const internal=j.journal_id==="J00015385"&&reviewNote==="El identificador del suplemento se excluye del emparejamiento. La composición de los agregados de SCImago requiere confirmación.";
+ const notes=(reading?'<aside class="e6-note"><strong>'+escapeHtml(reading[0])+'</strong><p>'+escapeHtml(reading[1])+'</p></aside>':"")+(scopeNote?'<aside class="e6-note"><strong>'+escapeHtml(scopeNote[0])+'</strong><p>'+escapeHtml(scopeNote[1])+'</p></aside>':"")+(reviewNote&&!internal?'<details class="f231-clarification"><summary>Aclaración sobre los datos</summary><p>'+escapeHtml(reviewNote)+'</p></details>':"");
+ const official=meta&&!placed?'<details class="f231-clarification"><summary>Registro oficial de cambios de indexación</summary>'+meta+'</details>':"";
+ return '<section class="journal-section sources-section" id="f199-indexacion"><div class="section-heading"><div><h2>¿Dónde está indexada hoy?</h2></div></div><p class="a926-note">Estado según los registros consultados; no es una comprobación en tiempo real.</p><div class="source-list">'+cards+'</div>'+inactiveWithoutEventNote(j)+official+notes+'</section>';
+}
+function f231HistoryHtml(j,d,events,sources){
+ const official=events.official,editorial=events.editorial;
+ const grouped=editorial.length>12;
+ const merged=new Map();
+ if(grouped)for(const e of editorial){
+  const y=eventValue(e)?String(Math.floor(eventValue(e)/10000)):"",k=y+"|"+e.event_type+"|"+e.markOnly;
+  const item=merged.get(k)||{...e,event_date:y,source:e.markOnly?"OpenAlex":"Fuentes de avisos editoriales",count:0};
+  item.count++;merged.set(k,item);
+ }
+ const display=[...official,...(grouped?[...merged.values()]:editorial)].sort((a,b)=>(eventValue(a)||Infinity)-(eventValue(b)||Infinity));
+ const row=e=>{
+  const type=f231EventType(e),prov=f231Provider(e.source),source=e.source==="WoS"?"Web of Science":e.source;
+  const label=e.editorial?e.title:type==="Coverage start"?"Primer año de cobertura registrada":type==="Coverage end"?"Último año de cobertura registrado":timelineEventLabel(e,official);
+  const adverse=["Discontinuation","Editorial De-listing","Production De-listing","Withdrawn","Cease"].includes(type)||(type==="Journal change policy"&&prov==="scopus"&&j.scopus_status==="Inactive");
+  const reason=e.editorial?(e.markOnly?"Fecha del aviso pendiente de confirmar.":e.count>1?"Avisos registrados en ese año; consulte las fechas y fuentes de cada aviso.":e.dateSource?"Fecha registrada por "+e.dateSource+".":"Consulte el aviso vinculado al artículo."):(e.synthetic_coverage&&type==="Coverage start"?"Primer año del intervalo de cobertura disponible.":reasonSpanish(e.reason_normalized||e.reason||"",type));
+  const context=e.procedencia_e6||String(e.notes||"").match(/^(?:Solo en el corte previo\. Verificar vigencia\. ?)?(?:Fin de cobertura consignado: \d{4}\.)?/)?.[0]||"";
+  const date=eventValue(e)?formatEventDate(e):e.editorial?"Sin fecha del evento":e.event_date||e.event_year?String(e.event_date||e.event_year):"Sin fecha oficial";
+  return '<li class="hist-row '+(e.editorial?"editorial":adverse?"adverse":prov)+'"><time>'+escapeHtml(date)+'</time><span class="hist-dot" aria-hidden="true"></span><div class="hist-event"><div class="hist-type">'+escapeHtml(source||"Fuente no especificada")+'</div><h3>'+escapeHtml((e.count>1?integerFormat(e.count)+" · ":"")+label)+'</h3>'+(!e.editorial&&e.title&&!e.synthetic_coverage?'<p>'+escapeHtml(e.title)+'</p>':"")+(reason?'<p>'+escapeHtml(reason)+'</p>':"")+(e.idx?'<p>Índice: '+escapeHtml(e.idx)+'</p>':"")+(context?'<p>'+escapeHtml(context)+'</p>':"")+'<a href="'+(e.editorial?"#f199-detector":"#f199-indexacion")+'">'+(e.editorial?"Ver avisos sobre artículos":"Ver datos de indexación")+'</a></div></li>';
+ };
+ const note=events.series.map(e=>f231EventType(e)==="Data series start"?"Datos de Web of Science disponibles desde "+e.event_year+".":"Datos de Web of Science disponibles hasta "+e.event_year+".").join(" ");
+ const coverage=extractCoverageYears(j.scopus_coverage),p=sourceSeriesValues(d?.sjr,"total_docs_year")[0]?.year,s=sourceSeriesValues(d?.sjr,"sjr")[0]?.year;
+ const seriesNote=coverage.start&&sources[0].status.tone!=="absent"?[p>coverage.start?"Los datos de producción disponibles comienzan en "+p+".":"",s>coverage.start?"El SJR disponible comienza en "+s+".":""].filter(Boolean).join(" "):"";
+ const url=String(j.doaj_url||"");
+ const link=/^https?:\/\//i.test(url)?'<p class="f231-source-ref"><a href="'+escapeHtml(url)+'" target="_blank" rel="noopener">Ver registro de la revista en DOAJ</a></p>':"";
+ const count=official.length+editorial.length;
+ const caption=count?integerFormat(count)+(count===1?" hito documentado":" hitos documentados"):"";
+ let list="";
+ if(grouped){
+  const officialRows=display.filter(e=>!e.editorial),editorialRows=display.filter(e=>e.editorial);
+  list=(officialRows.length?'<ol class="hist-list">'+officialRows.map(row).join("")+'</ol>':"")+'<details class="f231-history-more"><summary>'+integerFormat(editorial.length)+' avisos sobre artículos · ver por año</summary><ol class="hist-list">'+editorialRows.map(row).join("")+'</ol></details>';
+ }else if(display.length)list='<ol class="hist-list">'+display.map(row).join("")+'</ol>';
+ else list='<p>No hay acontecimientos fechados ni otros avisos documentados en los registros consultados.</p>';
+ return '<section class="journal-section new-history" id="f199-cronologia"><div class="section-heading"><div><h2>Historia de la revista</h2></div>'+(caption?'<span class="timeline-count">'+escapeHtml(caption)+'</span>':"")+'</div>'+list+((note||seriesNote)?'<div class="hist-context">'+escapeHtml([note,seriesNote].filter(Boolean).join(" "))+'</div>':"")+link+'</section>';
+}
+
+function f199QuantitativeText(status,scope){
+  if(status==="High alert")return "Los indicadores analizados muestran cambios importantes que justifican una revisión prioritaria de la revista.";
+  if(status==="Moderate alert")return "Se identificaron cambios en los indicadores analizados. Conviene revisar su evolución y el contexto editorial.";
+  if(status==="Limited data"||status==="Not applicable")return "La información disponible no permite aplicar todos los criterios de análisis. Los datos históricos pueden seguir siendo útiles.";
+  if(status==="No quantitative signals")return scope.partial?"No se identificaron señales en los indicadores que pudieron evaluarse. Otros indicadores no disponen de datos suficientes.":"No se identificaron cambios atípicos relevantes en los indicadores analizados.";
+  return "No hay un resultado disponible.";
+}
+function f203BreakdownHtml(a){
+  const b=a.breakdown, t=a.period_total?.works;
+  if(!b||b.schema!=="oic-openalex-breakdown-v1"||b.source_id!==a.source_id||b.as_of!==a.as_of||!Number.isInteger(t)||t<=0)return "";
+  const types=Object.entries(b.types||{}), areas=Array.isArray(b.areas)?b.areas:[];
+  const good=(n)=>Number.isInteger(n)&&n>=0&&n<=t;
+  if(!types.length||types.some(([k,n])=>!k||!good(n))||types.reduce((s,[,n])=>s+n,0)!==t||!areas.length||new Set(areas.map(x=>x.id)).size!==areas.length||areas.some(x=>typeof x.id!=="string"||typeof x.name!=="string"||!good(x.count))||areas.reduce((s,x)=>s+x.count,0)!==t)return "";
+  const pct=n=>new Intl.NumberFormat("es-PE",{maximumFractionDigits:1}).format(100*n/t)+" %";
+  const labels={"article":"Artículos","review":"Revisiones","book-review":"Reseñas de libros","editorial":"Editoriales","paratext":"Paratextos","other":"Otros tipos","unknown":"Sin tipo identificado","letter":"Cartas","preprint":"Preprints","correction":"Correcciones","retraction":"Retractaciones","report":"Informes","conference-paper":"Ponencias"};
+  const typeRows=types.sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0])).map(([k,n])=>({name:labels[k]||k,count:n}));
+  const areaLabels={"1107":"Ciencias forestales","1110":"Ciencias de las plantas","2306":"Cambio global y planetario","2303":"Ecología","1213":"Artes visuales y escénicas","1202":"Historia","1205":"Estudios clásicos","1204":"Arqueología (artes y humanidades)","1211":"Filosofía","3312":"Sociología y ciencia política","1208":"Literatura y teoría literaria","3320":"Ciencia política y relaciones internacionales"};
+  const ranked=areas.filter(x=>x.id!=="unknown").map(x=>({...x,name:areaLabels[x.id]||x.name})).sort((x,y)=>y.count-x.count||x.id.localeCompare(y.id));
+  const top=ranked.slice(0,4), other=ranked.slice(4).reduce((s,x)=>s+x.count,0), unknown=areas.find(x=>x.id==="unknown")?.count||0;
+  const areaRows=[...top,...(other?[{name:"Otras áreas",count:other}]:[]),...(unknown?[{name:"Sin área identificada",count:unknown}]:[])];
+  const bars=(arr)=>'<ul class="f203-bars">'+arr.map(x=>'<li><div><span>'+escapeHtml(x.name)+'</span><strong>'+integerFormat(x.count)+' · '+pct(x.count)+'</strong></div><div class="f203-track" aria-hidden="true"><i style="width:'+100*x.count/t+'%"></i></div></li>').join("")+'</ul>';
+  let evolution="";
+  const yrs=Array.isArray(a.years)?a.years:[];
+  const map=new Map(areas.map(x=>[x.id,x.count])), sums=new Map();
+  const yearOK=yrs.length>0&&b.areas_by_year&&Object.keys(b.areas_by_year).length===yrs.length&&yrs.every(r=>{
+    const list=b.areas_by_year[r.year];
+    if(!Array.isArray(list)||new Set(list.map(x=>x.id)).size!==list.length||list.some(x=>!map.has(x.id)||!good(x.count))||list.reduce((s,x)=>s+x.count,0)!==r.works)return false;
+    list.forEach(x=>sums.set(x.id,(sums.get(x.id)||0)+x.count));return true;
+  })&&areas.every(x=>sums.get(x.id)===x.count);
+  if(yearOK&&top.length){
+    const entries=top.slice(0,3);
+    const row=(x)=>'<tr><th scope="row">'+escapeHtml(x.name)+'</th>'+yrs.map(r=>{const n=b.areas_by_year[r.year].find(v=>v.id===x.id)?.count||0;return '<td>'+integerFormat(n)+'</td>'}).join("")+'</tr>';
+    evolution='<details class="f203-evolution"><summary>Ver evolución de las principales áreas por año</summary><div class="f203-table-wrap"><table><caption>Número de publicaciones por área principal</caption><thead><tr><th scope="col">Área</th>'+yrs.map(r=>'<th scope="col">'+r.year+'</th>').join("")+'</tr></thead><tbody>'+entries.map(row).join("")+'<tr><th scope="row">Total de publicaciones</th>'+yrs.map(r=>'<td>'+integerFormat(r.works)+'</td>').join("")+'</tr></tbody></table></div></details>';
+  }
+  return '<div class="f203-breakdown"><div class="f203-breakdown-grid"><section><h4>Áreas de investigación</h4><p class="chart-context-note">Área principal asignada por OpenAlex a cada publicación. Se traducen las áreas cuando se dispone de una equivalencia.</p>'+bars(areaRows)+'</section><section><h4>Tipos de publicación</h4><p class="chart-context-note">Distribución de los documentos según la clasificación de OpenAlex.</p>'+bars(typeRows)+'</section></div>'+evolution+'<p class="chart-context-note">Porcentajes respecto a las '+integerFormat(t)+' publicaciones del periodo. Los tipos de documento no distinguen necesariamente investigación original.</p></div>';
+}
+function f199OpenAlexAdvancedHtml(openalex,assessment,hasAnnualOA=false){
+  if(assessment.incomplete||openalex.shared_source||openalex.integration_mode!=="F6")return "";
+  const a=openalex.advanced;
+  if(!a||a.schema!=="oic-openalex-profile-v1"||a.source_id!==openalex.source?.id||a.complete!==true||!/^\d{4}-\d{2}-\d{2}$/.test(a.as_of||""))return "";
+  const rows=Array.isArray(a.years)?a.years.filter(r=>Number.isInteger(r.year)&&r.year<F199_PARTIAL_YEAR&&Number.isInteger(r.works)&&r.works>=0):[];
+  const all=a.period_total;
+  if(!Number.isInteger(a.start_year)||!Number.isInteger(a.end_year)||a.start_year<1900||a.end_year>=F199_PARTIAL_YEAR||a.end_year<a.start_year||a.end_year>=Number(a.as_of.slice(0,4))||rows.length!==a.end_year-a.start_year+1||new Set(rows.map(r=>r.year)).size!==rows.length||rows.some(r=>r.year<a.start_year||r.year>a.end_year))return "";
+  if(!rows.length||!all||!Number.isInteger(all.works)||all.works<=0||rows.reduce((t,r)=>t+r.works,0)!==all.works)return "";
+  const valid=(n,d)=>Number.isInteger(n)&&Number.isInteger(d)&&d>0&&n>=0&&n<=d&&d<=all.works;
+  const percent=(n,d)=>new Intl.NumberFormat("es-PE",{maximumFractionDigits:1}).format(n/d*100)+" %";
+  const metric=(label,n,d,note)=>valid(n,d)?openAlexMetric(label,percent(n,d),integerFormat(n)+" de "+integerFormat(d)+" "+note):"";
+  const countryName=code=>{
+    if(!/^[A-Z]{2}$/.test(code||""))return String(code||"");
+    try{return new Intl.DisplayNames(["es-PE"],{type:"region"}).of(code)||code;}catch(_){return code;}
+  };
+  const cards=[
+    metric("País con más publicaciones",all.top_country?.count,all.country_known,"publicaciones con país identificado ("+countryName(all.top_country?.name)+")"),
+    metric("Institución con más publicaciones",all.top_institution?.count,all.institution_known,"publicaciones con institución identificada ("+(all.top_institution?.name||"")+")"),
+    metric("Colaboración internacional",all.international,all.country_known,"publicaciones con país identificado en las que aparecen dos o más países"),
+    metric("Publicaciones sin citas",all.uncited,all.cites_known,"publicaciones con información de citación")
+  ];
+  if(Number.isInteger(all.cites)&&all.cites>=0&&Number.isInteger(all.cites_known)&&all.cites_known>0&&all.cites_known<=all.works)cards.push(openAlexMetric("Citas por publicación",numberFormat(all.cites/all.cites_known),"Promedio de citas acumuladas al corte, entre las publicaciones con datos de citación."));
+  const oa=rows.map(r=>({year:r.year,share:Number.isInteger(r.oa_known)&&r.oa_known===r.works&&valid(r.oa,r.oa_known)?100*r.oa/r.oa_known:null}));
+  // Only display the cohort chart when the received aggregate is internally consistent.
+  const cohortValid=rows.every(r=>Number.isInteger(r.cites_known)&&r.cites_known>=0&&r.cites_known<=r.works&&Number.isInteger(r.cites)&&r.cites>=0&&(!r.cites_known?r.cites===0:true))&&rows.reduce((n,r)=>n+r.cites_known,0)===all.cites_known&&rows.reduce((n,r)=>n+r.cites,0)===all.cites;
+  const cohort=cohortValid?rows.map(r=>({year:r.year,cites:r.works>0&&r.cites_known===r.works?r.cites:null})):[];
+  const cohortChart=cohort.some(r=>r.cites!==null)?chartBlock("Citas acumuladas de las publicaciones de cada año",cohort,"cites","openalex-citations","citas",{contextNote:"Citas acumuladas hasta la fecha de consulta, agrupadas por año de publicación. Los documentos más antiguos han tenido más tiempo para recibir citas. No equivale a las citas recibidas cada año."}):"";
+  const covered=(n)=>Number.isInteger(n)&&n>=0&&n<=all.works;
+  const coverageNotes=[];
+  if(covered(all.country_known)&&all.country_known<all.works)coverageNotes.push("país en "+integerFormat(all.country_known)+" de "+integerFormat(all.works));
+  if(covered(all.institution_known)&&all.institution_known<all.works)coverageNotes.push("institución en "+integerFormat(all.institution_known)+" de "+integerFormat(all.works));
+  if(covered(all.cites_known)&&all.cites_known<all.works)coverageNotes.push("citación en "+integerFormat(all.cites_known)+" de "+integerFormat(all.works));
+  const coverage=coverageNotes.length?"<p class=\"chart-context-note\">OpenAlex identifica "+escapeHtml(coverageNotes.join(" y "))+" publicaciones. Los porcentajes se calculan únicamente con los datos disponibles. Las afiliaciones pueden ser incompletas. Una publicación puede estar vinculada a más de un país o institución.</p>":"<p class=\"chart-context-note\">Los países e instituciones corresponden a las afiliaciones identificadas de los autores. Una publicación puede estar vinculada a más de un país o institución.</p>";
+  const rawYears=new Map((openalex.source?.counts_by_year||[]).map(r=>[Number(r.year),r.works_count]));
+  const different=rows.some(r=>rawYears.has(r.year)&&Number(rawYears.get(r.year))!==r.works);
+  const freshness=different?'<p class="chart-context-note f203-date-note">La consulta de publicaciones de este apartado es distinta de la actualización histórica de la fuente. Los recuentos pueden variar por actualizaciones de OpenAlex o por el alcance de la consulta.</p>':"";
+  const ties=a.breakdown&&a.breakdown.source_id===a.source_id&&a.breakdown.as_of===a.as_of&&[a.breakdown.country_ties,a.breakdown.institution_ties].some(x=>Array.isArray(x)&&x.length>1)?'<p class="chart-context-note">Hay un empate entre los países o instituciones con mayor presencia; se muestra uno de los empatados.</p>':"";
+  const cap=a.breakdown&&a.breakdown.source_id===a.source_id&&a.breakdown.as_of===a.as_of&&Number.isInteger(a.breakdown.authorships_100_or_more)&&a.breakdown.authorships_100_or_more>0?'<p class="chart-context-note">Algunas publicaciones tienen una lista de autores potencialmente truncada. No se muestran porcentajes de afiliación para este perfil.</p>':"";
+  const title="Más allá de la producción y las citas";
+  return '<div class="f199-advanced"><h3>'+title+'</h3><p>OpenAlex · '+escapeHtml(String(a.start_year))+'–'+escapeHtml(String(a.end_year))+' · corte '+escapeHtml(a.as_of)+' · '+integerFormat(all.works)+' publicaciones</p><div class="openalex-metrics">'+(cap?cards.slice(3):cards).join("")+'</div>'+coverage+freshness+ties+cap+f204ProfileNarrative(a)+(hasAnnualOA?"":chartBlock("Acceso abierto por año",oa,"share","openalex","%",{decimals:1,headlineItem:oa.filter(r=>r.share!=null).at(-1)}))+cohortChart+f203BreakdownHtml(a)+'</div>';
+}
+
+// F256: Presentation-only reading; consumes existing evaluated metrics, no thresholds changed.
+function f256MetricSentence(m) {
+  const v=String(m.value||""), n=String(m.note||"");
+  const p=n.match(/^(?:(Crecimiento extremo|Crecimiento moderado)\. )?Mediana 2020–2024: (.+?); diferencia: ([+-]?[\d.,]+ %)\.(.*)$/);
+  if(m.label==="Producción SCImago 2025" && p) {
+    const diff=p[3], change=diff.startsWith("-")?"una reducción de "+diff.slice(1):diff.startsWith("+")?"un aumento de "+diff.slice(1):"una variación de "+diff;
+    return "En 2025, SCImago registró "+v+", frente a una mediana de "+p[2]+" documentos entre 2020 y 2024: "+change+". "+(p[1]==="Crecimiento extremo"?"El crecimiento se clasifica como extremo según los criterios del Observatorio.":p[1]==="Crecimiento moderado"?"El crecimiento se clasifica como moderado según los criterios del Observatorio.":"La variación está dentro del rango esperado.");
+  }
+  if(m.label==="Variación del SJR 2025" && /^[+-]?[\d.,]+ %$/.test(v)) {
+    const movement=v.startsWith("-")?"disminuyó "+v.slice(1):v.startsWith("+")?"aumentó "+v.slice(1):"varió "+v;
+    const base=n.startsWith(v)?n.slice(v.length).trim():n.replace(/^Variación (extrema|moderada)\s*/,"");
+    const result=m.tone==="high"?" La variación se clasifica como extrema.":m.tone==="moderate"?" La variación se clasifica como moderada.":"";
+    return "En 2025, el SJR "+movement+(base?" "+base:" ")+result;
+  }
+  if(m.value==="Sin señal persistente") return n || "No se identificó un patrón de crecimiento atípico repetido según los criterios aplicados.";
+  if(m.label==="Persistencia del nivel de producción" && /^\d+ años$/.test(v)) return "Durante "+v+" se registró un nivel de producción inusualmente elevado frente a la trayectoria histórica.";
+  return v+(n?": "+n:"");
+}
+function f256NarrativeHtml(metrics,status) {
+  if(!metrics.length) return '<p class="f256-note">No hay indicadores públicos de SCImago disponibles para esta revista.</p>';
+  const names=["Producción científica","Evolución del impacto (SJR)","Persistencia de la producción"];
+  const signal=metrics.some(m=>m.tone==="high"||m.tone==="moderate");
+  const mismatch=["High alert","Moderate alert"].includes(status)&&!signal;
+  return '<div class="f256-reading"><h3>¿Qué nos dicen los indicadores disponibles?</h3><dl>'+metrics.map((m,i)=>'<div class="f256-reading-row"><dt>'+escapeHtml(names[i]||m.label)+'</dt><dd>'+escapeHtml(f256MetricSentence(m))+'</dd></div>').join("")+'</dl>'+
+  (mismatch?'<p class="f256-note">El resultado integrado muestra una alerta, pero los indicadores aquí desglosados no permiten explicar por sí solos su origen. El alcance de esa alerta requiere verificación antes de publicarse.</p>':"")+
+  '<p class="f256-caution">Estos indicadores orientan la revisión; no demuestran por sí solos falta de integridad científica. Fuente de las cifras visibles: SCImago. La persistencia es una evaluación integrada del Observatorio.</p></div>';
+}
+function f256QuantitativeHtml(journal,detail,availability,status) {
+ const groups=[];
+ if(availability.scimago)groups.push(["SCImago",[
+  ["Producción científica",sourceProductionMetric(journal,detail,"scimago")],
+  ["Evolución del SJR",scimagoTrajectoryMetric(journal,detail)],
+  ["Persistencia de la producción",scimagoPersistenceMetric(journal,detail)]]]);
+ if(availability.wos){
+  groups.push(["WoS",[
+   ["Producción científica",sourceProductionMetric(journal,detail,"incites")],
+   ["Autocitación de la revista",selfCitationMetric(journal)]]]);
+  const dep=jifDependencyMetric(journal);
+  if(dep.tone==="limited"&&hasMetricValue(journal.jif_current)&&hasMetricValue(journal.jif_without_self))dep.note="Los dos valores del JIF están disponibles, pero el criterio de dependencia no reúne todos los mínimos de cálculo.";
+  groups.push(["JCR",[["Dependencia del factor de impacto de las autocitas",dep]]]);
+ }
+ if(!groups.length)return '<p class="f256-note">No hay indicadores evaluables de estas fuentes para la revista.</p>';
+ const sentence=(m,k)=>{
+  if(m.label.startsWith("Producción WoS")&&m.label.endsWith("2025"))return f256MetricSentence({...m,label:"Producción SCImago 2025"}).replace("SCImago registró","WoS registró");
+  if(k==="Autocitación de la revista"&&m.tone!=="missing")return m.note;
+  if(k.startsWith("Dependencia")&&m.tone!=="missing")return m.note;
+  return f256MetricSentence(m);
+ };
+ return '<div class="f256-reading"><h3>¿Qué nos dicen los indicadores disponibles?</h3>'+groups.map(([source,metrics])=>'<h3>'+escapeHtml(source)+'</h3><dl>'+metrics.map(([k,m])=>'<div class="f256-reading-row"><dt>'+escapeHtml(k)+'</dt><dd>'+escapeHtml(sentence(m,k))+'</dd></div>').join("")+'</dl>').join("")+'<p class="f256-caution">Los indicadores orientan una revisión; no demuestran por sí solos falta de integridad científica. El SJR aporta contexto, no activa por sí mismo una alerta.</p></div>';
+}
+
+function f199ScimagoMetrics(journal,detail,availability){
+  if(!availability.scimago)return "";
+  return quantSourcePanel("scimago","Indicadores de SCImago","Indicadores de producción y trayectoria. Consulte también los gráficos de los periodos disponibles.",[sourceProductionMetric(journal,detail,"scimago"),scimagoTrajectoryMetric(journal,detail)]);
+}
 function publicJournalTitle(value) {
   const title = String(value || "");
   const overrides = {
@@ -1151,12 +1432,13 @@ function primaryStatus(journal, detail) {
 function hasHistoricalQuantitativeData(journal, detail) {
   const sjr = Array.isArray(detail?.sjr) && detail.sjr.some(item => item.total_docs_year !== "" && item.total_docs_year != null);
   const incites = Array.isArray(detail?.incites) && detail.incites.some(item => item.wos_documents !== "" && item.wos_documents != null);
-  const metric = [journal.sjr, journal.jif_current, journal.jci, journal.cnci_2024, journal.source_self_cite_share]
+  const metric = [journal.sjr, journal.jif_current, journal.jci, journal.source_self_cite_share]
     .some(value => value !== "" && value != null);
   return sjr || incites || metric;
 }
 
 function effectiveQuantitativeStatus(journal, detail) {
+  if (detail?.public_facts) return detail.public_facts.status;
   if (journal.quantitative_status === "Not applicable" && hasHistoricalQuantitativeData(journal, detail)) return "Limited data";
   return journal.quantitative_status;
 }
@@ -1203,6 +1485,7 @@ function completeYearCount(series, currentYear = new Date().getFullYear()) {
 }
 
 function bibliometricSourceAvailability(journal, detail) {
+  if (detail?.public_facts) return detail.public_facts.availability;
   const sjrSeries = sourceSeriesValues(detail?.sjr, "total_docs_year");
   const incitesSeries = sourceSeriesValues(detail?.incites, "wos_documents");
   const scimago = ["Active", "Inactive"].includes(journal.scopus_status)
@@ -1213,7 +1496,7 @@ function bibliometricSourceAvailability(journal, detail) {
     || Boolean(Number(journal.wos_historical_noncurrent || 0))
     || Boolean(journal.wos_historical_range || journal.wos_indexes)
     || incitesSeries.length > 0
-    || [journal.jif_current, journal.jci, journal.cnci_2024, journal.source_self_cite_share].some(hasMetricValue);
+    || [journal.jif_current, journal.jci, journal.source_self_cite_share].some(hasMetricValue);
   return { scimago, wos };
 }
 
@@ -1225,7 +1508,7 @@ function productionHistoryHtml(journal, detail, availability) {
     const series = productionSeriesForSource(journal, detail, "scimago");
     if (series.length) {
       readings.push(sourceProductionReadingHtml(journal, detail, "scimago"));
-      charts.push(chartBlock("SCImago / Scopus", series, "total_docs_year", "scopus", "documentos", { showPointValues: true }));
+      charts.push(chartBlock("SCImago · publicaciones", series, "total_docs_year", "scopus", "documentos", { showPointValues: true, median: !sourceCoverageEndedBeforeCurrentPeriod(journal,detail,"scimago") && hasMetricValue(journal.sjr_docs_baseline_median) && hasMetricValue(journal.sjr_production_ratio) ? Number(journal.sjr_docs_baseline_median) : null }));
       endedCoverage = endedCoverage || sourceCoverageEndedBeforeCurrentPeriod(journal, detail, "scimago");
     }
   }
@@ -1233,7 +1516,7 @@ function productionHistoryHtml(journal, detail, availability) {
     const series = productionSeriesForSource(journal, detail, "incites");
     if (series.length) {
       readings.push(sourceProductionReadingHtml(journal, detail, "incites"));
-      charts.push(chartBlock("InCites / Web of Science", series, "wos_documents", "wos", "documentos", { showPointValues: true }));
+      charts.push(chartBlock("WoS · publicaciones", series, "wos_documents", "wos", "documentos", { showPointValues: true }));
       endedCoverage = endedCoverage || sourceCoverageEndedBeforeCurrentPeriod(journal, detail, "incites");
     }
   }
@@ -1250,7 +1533,7 @@ function sourceProductionReadingHtml(journal, detail, source) {
   const isScimago = source === "scimago";
   const series = productionSeriesForSource(journal, detail, source);
   const key = isScimago ? "total_docs_year" : "wos_documents";
-  const label = isScimago ? "Lectura de Scopus / SCImago" : "Lectura de Web of Science / InCites";
+  const label = isScimago ? "Lectura de SCImago" : "Lectura de WoS";
   const css = isScimago ? "scopus" : "wos";
   if (!series.length) return "";
   const peak = series.reduce((best, item) => Number(item[key]) > Number(best[key]) ? item : best, series[0]);
@@ -1289,11 +1572,11 @@ function impactHistoryHtml(journal, detail, availability) {
   const hasPostCoverage = Boolean(coverageEnd && sjrSeries.some(item => Number(item.year) > coverageEnd));
   const chart = chartBlock("Evolución histórica del SJR / SCImago", detail.sjr || [], "sjr", "scopus", "SJR", { decimals: 3, showPointValues: true, annotationKey: "quartile", annotationLabel: "Cuartil", coverageEnd: hasPostCoverage ? coverageEnd : null, headlineItem: reference });
   return `<section class="journal-section impact-history-section">
-    <div class="section-heading"><div><p class="section-kicker">Trayectoria del impacto de la revista</p><h2>Evolución histórica del SJR</h2></div></div>
+    <div class="section-heading"><div><p class="section-kicker">Trayectoria del impacto de la revista</p><h2>Impacto y posición de la revista</h2><p>El SJR estima la influencia de la revista según las citas que recibe y el prestigio de las fuentes que la citan. El cuartil sitúa la revista dentro de una categoría temática.</p></div></div>
     ${scimagoImpactReadingHtml(journal, detail)}
-    <p class="history-note">La curva muestra el SJR del registro elegido para la producción. Cuando hay varios registros de la misma revista en un año, el análisis de trayectoria usa el máximo anual disponible. Ambos valores pueden diferir.</p>
+    <details class="a928-method"><summary>¿Por qué pueden variar los valores del SJR?</summary><p>Si SCImago ofrece varios registros de la revista en un mismo año, el gráfico muestra el SJR del registro usado para contar sus publicaciones. El resumen de la trayectoria toma el SJR más alto de ese año.</p></details>
     <div class="charts-grid adaptive-charts single-source">${chart}</div>
-    ${hasPostCoverage ? `<p class="history-note">El SJR puede seguir apareciendo después del último año de cobertura porque refleja citas a documentos anteriores. Esos valores se conservan como información histórica, pero no implican que la revista continúe indexada.</p>` : ""}
+    ${hasPostCoverage ? `<p class="history-note">SCImago puede registrar SJR después del fin de la cobertura debido a citas de publicaciones anteriores. Estos valores se muestran como información histórica.</p>` : ""}
   </section>`;
 }
 
@@ -1336,7 +1619,7 @@ function quantitativeMetricSet(journal, detail) {
       jifMetric(journal),
       jifDependencyMetric(journal),
       selfCitationMetric(journal),
-      cnciMetric(journal),
+
       jciMetric(journal)
     );
   }
@@ -1344,6 +1627,7 @@ function quantitativeMetricSet(journal, detail) {
 }
 
 function quantitativeEvaluationScope(journal, detail) {
+  if (detail?.public_facts) return {...detail.public_facts.scope,unavailable:[],evaluated:[]};
   const status = effectiveQuantitativeStatus(journal, detail);
   const metrics = quantitativeMetricSet(journal, detail);
   const unavailable = metrics.filter(item => ["limited", "missing"].includes(item?.tone));
@@ -1386,9 +1670,9 @@ function quantitativeInterpretation(journal, detail) {
     if (availability.wos) {
       const context = metricSeriesContext(journal, detail, "incites");
       if (context.latest && sourceCoverageEndedBeforeCurrentPeriod(journal, detail, "incites")) {
-        parts.push(`Web of Science/InCites dispone de información hasta ${context.latest.year}, pero no de una serie reciente evaluable`);
+        parts.push(`WoS dispone de información hasta ${context.latest.year}, pero no de una serie reciente evaluable`);
       } else if (!hasMetricValue(journal.incites_production_ratio)) {
-        parts.push("Web of Science/InCites no reúne todos los mínimos para evaluar crecimiento reciente");
+        parts.push("WoS no reúne todos los mínimos para evaluar crecimiento reciente");
       }
     }
     if (parts.length) return `${parts.join(". ")}. Los datos existentes permiten describir la trayectoria histórica, pero no aplicar todos los criterios cuantitativos actuales.`;
@@ -1432,7 +1716,7 @@ function quantitativeActivatedSignals(journal) {
   const jifSelfActive = ["Moderate", "Extreme"].includes(journal.jif_self_signal);
   const productionSources = [];
   if (["Moderate", "Extreme"].includes(journal.production_signal_scimago)) productionSources.push("SCImago");
-  if (["Moderate", "Extreme"].includes(journal.production_signal_incites)) productionSources.push("InCites");
+  if (["Moderate", "Extreme"].includes(journal.production_signal_incites)) productionSources.push("WoS");
   const productionSignal = productionSources.length > 0;
   const sjrSignal = ["Moderate", "Extreme"].includes(journal.sjr_trajectory_signal);
 
@@ -1451,9 +1735,6 @@ function quantitativeActivatedSignals(journal) {
   }
   if (sjrSignal) {
     sentences.push("una variación atípica de la trayectoria del SJR");
-  }
-  if (["Moderate", "Extreme"].includes(journal.cnci_signal) && hasMetricValue(journal.cnci_2024)) {
-    sentences.push(`una variación relevante del CNCI documental (${numberFormat(journal.cnci_2024)})`);
   }
   return { sentences, selfCitationEvidenceCount, productionSignal, sjrSignal };
 }
@@ -1504,7 +1785,7 @@ function evaluationSummaryHtml(journal, detail, complementary, humanReview) {
     const title = indexingAlertTitle(scopusInactive, wosHistoricalAlert, doajWithdrawn);
     const statements = [];
     if (scopusInactive) statements.push("aparece como inactiva en Scopus");
-    if (wosHistoricalAlert) statements.push("tiene registros históricos en InCites, pero ya no figura como vigente en Web of Science");
+    if (wosHistoricalAlert) statements.push("tiene registros históricos en WoS, pero ya no figura como vigente en Web of Science");
     if (doajWithdrawn) statements.push("figura como retirada en DOAJ");
     return `
       <section class="official-banner removal">
@@ -1780,6 +2061,7 @@ function automatedPrioritySentence(stats) {
   return `${verb} ${stats.total} evento${stats.total === 1 ? "" : "s"} editorial${stats.total === 1 ? "" : "es"} prioritario${stats.total === 1 ? "" : "s"}: ${joinSpanish(parts)}`;
 }
 function hasHistoricalWosData(detail) {
+  if (detail?.public_facts) return detail.public_facts.wos.observed.length > 0;
   return Array.isArray(detail?.incites) && detail.incites.some(item => item && item.year !== "" && item.year != null);
 }
 
@@ -1798,28 +2080,31 @@ function wosNoLongerCurrent(journal, detail) {
 
 function wosHistoricalRange(detail, journal = null) {
   if (journal?.wos_historical_range) return journal.wos_historical_range;
-  const years = (detail?.incites || [])
-    .map(item => Number(item.year))
+  const years = (detail?.public_facts?.wos.observed || (detail?.incites || []).map(item=>Number(item.year)))
     .filter(Number.isFinite);
   return years.length ? `${Math.min(...years)}–${Math.max(...years)}` : "";
 }
 
 function wosSourceExtra(journal, detail) {
-  const range = wosHistoricalRange(detail, journal);
-  if (wosNoLongerCurrent(journal, detail)) {
-    return range ? `Registros históricos en InCites: ${range}` : "Registros históricos identificados en InCites";
+  const years = detail?.public_facts?.wos.observed || [...new Set((detail?.incites || []).filter(item => item?.year !== "" && item?.year != null && /^(?:19|20)\d{2}$/.test(String(item.year))).map(item=>Number(item.year)))].sort((a,b)=>a-b);
+  const ranges = [];
+  for(const y of years) {
+    const last=ranges.at(-1);
+    if(last && last[1]+1===y) last[1]=y;
+    else ranges.push([y,y]);
   }
-
-  const parts = [];
-  if (journal.wos_indexes) parts.push(`Índice(s): ${journal.wos_indexes}`);
-  if (range) parts.push(`Cobertura registrada en InCites: ${range}`);
+  const observed=ranges.map(([a,b])=>a===b?String(a):a+"–"+b).join(", ");
+  const parts=[];
+  if(journal.wos_indexes) parts.push("Colección(es): "+journal.wos_indexes);
+  if(observed) parts.push("Años con registros disponibles de WoS: "+observed);
+  else if(journal.wos_historical_range) parts.push("Periodo histórico registrado: "+journal.wos_historical_range+" (continuidad sin confirmar)");
   return parts.join(" · ");
 }
 
 function indexingAlertTitle(scopusInactive, wosHistoricalAlert, doajWithdrawn) {
   if (scopusInactive && wosHistoricalAlert) return "Ya no figura como vigente en Scopus ni en Web of Science";
   if (scopusInactive) return "La revista aparece como inactiva en Scopus";
-  if (wosHistoricalAlert) return "Ya no figura como vigente en Web of Science";
+  if (wosHistoricalAlert) return "Ya no figura como vigente en WoS";
   if (doajWithdrawn) return "La revista fue retirada de DOAJ";
   return "Alerta de indexación";
 }
@@ -1831,7 +2116,7 @@ function indexingAlertMeta(journal, detail) {
   }
   if (wosNoLongerCurrent(journal, detail)) {
     const range = wosHistoricalRange(detail, journal);
-    parts.push(`<span><strong>Web of Science:</strong> Ya no vigente${range ? ` · Registros InCites ${escapeHtml(range)}` : ""}</span>`);
+    parts.push(`<span><strong>Web of Science:</strong> Ya no vigente${range ? ` · Registros históricos WoS ${escapeHtml(range)}` : ""}</span>`);
   }
   if (journal.doaj_status === "Withdrawn") parts.push("<span><strong>DOAJ:</strong> Retirada</span>");
   return parts.length ? `<div class="official-meta">${parts.join("")}</div>` : "";
@@ -1855,7 +2140,7 @@ function joinSpanish(items) {
 
 function officialMeta(journal) {
   const parts = [];
-  if (journal.official_sources) parts.push(`<span><strong>Fuente:</strong> ${escapeHtml(journal.official_sources.replaceAll("WoS", "Web of Science"))}</span>`);
+  if (journal.official_sources) parts.push(`<span><strong>Fuente:</strong> ${escapeHtml(journal.official_sources)}</span>`);
   if (journal.official_event_years) parts.push(`<span><strong>Año(s):</strong> ${escapeHtml(journal.official_event_years)}</span>`);
   if (journal.official_reason_group) parts.push(`<span><strong>Motivo:</strong> ${escapeHtml(journal.official_reason_group)}</span>`);
   return parts.length ? `<div class="official-meta">${parts.join("")}</div>` : "";
@@ -1887,13 +2172,13 @@ function wosStatus(journal, detail) {
   if (pendingSource(journal.wos_status)) return {label:pendingSource(journal.wos_status),tone:"absent"};
   const currentRemoval = journal.official_status === "Current removal" && String(journal.official_sources || "").includes("WoS");
 
-  if (journal.wos_status === "Current") return { label: "Vigente en Web of Science", tone: "active" };
-  if (currentRemoval || ["Editorial De-listing","Production De-listing"].includes(journal.wos_status)) return {label:"Retirada / desindexada en Web of Science",tone:"removed"};
-  if (journal.wos_status === "Cease") return {label:"Cese registrado en Web of Science",tone:"absent"};
-  if (journal.wos_status === "Title Change") return {label:"Cambio de título registrado en Web of Science",tone:"absent"};
+  if (journal.wos_status === "Current") return { label: "Vigente en WoS", tone: "active" };
+  if (currentRemoval || ["Editorial De-listing","Production De-listing"].includes(journal.wos_status)) return {label:"Retirada / desindexada en WoS",tone:"removed"};
+  if (journal.wos_status === "Cease") return {label:"Cese registrado en WoS",tone:"removed"};
+  if (journal.wos_status === "Title Change") return {label:"Cambio de título registrado en WoS",tone:"absent"};
   if (journal.official_status === "Pending verification" && String(journal.official_sources).includes("WoS")) return {label:"Vigencia del retiro por verificar",tone:"absent"};
-  if (wosNoLongerCurrent(journal, detail)) return { label: "Ya no figura como vigente en Web of Science", tone: "removed" };
-  return { label: "Revista no indexada en Web of Science", tone: "absent" };
+  if (wosNoLongerCurrent(journal, detail)) return { label: "Ya no figura como vigente en WoS", tone: "removed" };
+  return { label: "Revista no indexada en WoS", tone: "absent" };
 }
 
 function doajStatus(journal) {
@@ -1951,18 +2236,18 @@ function metricsHtml(journal, detail, availability = bibliometricSourceAvailabil
     panels.push(quantSourcePanel(
       "wos",
       "Web of Science / InCites",
-      "Indicadores disponibles en Web of Science / InCites. El JIF se muestra como métrica de revista; el CNCI y el JCI se presentan como indicadores complementarios.",
+      "Indicadores disponibles en Web of Science / InCites. El JIF se muestra como métrica de revista; el JCI se presenta como indicador complementario.",
       [
         sourceProductionMetric(journal, detail, "incites"),
         jifMetric(journal),
         jifDependencyMetric(journal),
         selfCitationMetric(journal),
-        cnciMetric(journal),
+
         jciMetric(journal)
       ]
     ));
   }
-  if (!panels.length) return `<div class="quant-source-empty"><strong>Sin fuentes bibliométricas aplicables</strong><p>No se identificó cobertura actual o histórica en Scopus/SCImago ni en Web of Science/InCites.</p></div>`;
+  if (!panels.length) return `<div class="quant-source-empty"><strong>Sin fuentes bibliométricas aplicables</strong><p>No se identificó cobertura actual o histórica en Scopus/SCImago ni en WoS.</p></div>`;
   const concordance = availability.scimago && availability.wos ? productionConcordanceHtml(journal) : "";
   return `<div class="quant-source-stack">${panels.join("")}</div>${concordance}`;
 }
@@ -1997,6 +2282,7 @@ function sourceCoverageEnd(journal, detail, source) {
     const coverage = extractCoverageYears(journal?.scopus_coverage);
     return coverage.end || null;
   }
+  if (detail?.public_facts) return detail.public_facts.wos.coverageEnd;
   const series = sourceSeriesValues(detail?.incites, "wos_documents");
   if (journal?.wos_status === "Current") return null;
   return series.length ? Number(series.at(-1).year) : null;
@@ -2026,8 +2312,8 @@ function metricSeriesContext(journal, detail, source) {
 
 function sourceProductionMetric(journal, detail, source) {
   const isScimago = source === "scimago";
-  const sourceName = isScimago ? "Scopus" : "Web of Science/InCites";
-  const label = isScimago ? "Producción SCImago" : "Producción InCites";
+  const sourceName = isScimago ? "Scopus" : "WoS";
+  const label = isScimago ? "Producción SCImago" : "Producción WoS";
   const current = isScimago ? journal.sjr_docs_2025 : journal.incites_docs_2025;
   const baseline = isScimago ? journal.sjr_docs_baseline_median : journal.incites_docs_baseline_median;
   const ratio = isScimago ? journal.sjr_production_ratio : journal.incites_production_ratio;
@@ -2148,8 +2434,8 @@ function scimagoPersistenceMetric(journal, detail) {
         ? ` En ${sustained.nextYear}, la producción descendió a ${integerFormat(sustained.nextValue)} documentos.`
         : "";
       const limitation = ended
-        ? " Este patrón corresponde a la trayectoria histórica y no constituye una evaluación del periodo actual."
-        : " El patrón debe interpretarse junto con el resto de los indicadores y no modifica por sí solo la categoría pública.";
+        ? " Este patrón corresponde al periodo histórico indicado."
+        : " El resultado integrado figura en el análisis de indicadores.";
       const note = `La producción pasó de ${integerFormat(candidate.previousValue)} documentos en ${candidate.previousYear} a ${integerFormat(candidate.currentValue)} en ${candidate.year} y se mantuvo en un nivel elevado hasta ${sustained.endYear} (${integerFormat(sustained.endValue)} documentos).${decline}${limitation}`;
       return { label, value, note, tone: ended ? "historical" : "normal" };
     }
@@ -2191,7 +2477,7 @@ function scimagoSjrMetric(journal, detail) {
   const quartile = bestQuartile(usable) !== "No reportado" ? bestQuartile(usable) : (journal.sjr_quartile || "No reportado");
   const peakText = peak ? ` · mejor valor: ${sjrNumberFormat(peak.sjr)} (${peak.year})` : "";
   const postCoverage = coverageEnd && series.some(item => Number(item.year) > coverageEnd);
-  return { label: coverageEnd && coverageEnd < 2025 ? `Último SJR durante la cobertura (${year})` : `SJR ${year}`.trim(), value: sjrNumberFormat(value), note: `Mejor cuartil alcanzado: ${quartile}${peakText}${postCoverage ? ". SCImago registra valores posteriores, pero no implican cobertura vigente." : ""}`, tone: "normal" };
+  return { label: coverageEnd && coverageEnd < 2025 ? `Último SJR durante la cobertura (${year})` : `SJR ${year}`.trim(), value: sjrNumberFormat(value), note: `Mejor cuartil alcanzado: ${quartile}${peakText}${postCoverage ? ". SCImago también registra valores históricos posteriores al fin de la cobertura." : ""}`, tone: "normal" };
 }
 
 function scimagoTrajectoryMetric(journal, detail) {
@@ -2229,18 +2515,9 @@ function selfCitationMetric(journal) {
   return { label: "Autocitación de la revista", value: percentage(journal.source_self_cite_share), note: `De cada 100 citas recibidas, aproximadamente ${Math.round(Number(journal.source_self_cite_share) * 100)} proceden de artículos publicados en la misma revista. No se detectó una proporción atípica.`, tone: "normal" };
 }
 
-function cnciMetric(journal) {
-  if (!hasMetricValue(journal.cnci_2024)) return { label: "CNCI documental (complementario)", value: "Dato no disponible", note: "El CNCI no está disponible para el periodo consultado de esta revista.", tone: "missing" };
-  const value = Number(journal.cnci_2024);
-  if (value === 0) return { label: "CNCI documental (complementario)", value: "0", note: "Valor reportado: 0. Debe interpretarse considerando la cobertura disponible de documentos y citas. Por sí solo no permite concluir la presencia ni la ausencia de una anomalía y no sustituye al JIF.", tone: "limited" };
-  if (journal.cnci_signal === "Extreme") return { label: "CNCI documental (complementario)", value: numberFormat(value), note: "Variación extrema del impacto normalizado de los documentos; requiere revisión contextual y no sustituye al JIF.", tone: "high" };
-  if (journal.cnci_signal === "Moderate") return { label: "CNCI documental (complementario)", value: numberFormat(value), note: "Variación elevada del impacto normalizado de los documentos; requiere revisión contextual y no sustituye al JIF.", tone: "moderate" };
-  const position = value > 1.05 ? "superior" : value < 0.95 ? "inferior" : "cercano";
-  return { label: "CNCI documental (complementario)", value: numberFormat(value), note: `Impacto de citación normalizado ${position} al promedio mundial esperado para documentos comparables. Se presenta como contexto; no constituye por sí solo una señal de integridad ni sustituye al JIF.`, tone: "normal" };
-}
 function jifMetric(journal) {
   if (!hasMetricValue(journal.jif_current)) return { label: "JIF", value: "Dato no disponible", note: "El JIF no está disponible en los datos de InCites consultados para esta revista.", tone: "missing" };
-  return { label: "JIF disponible en InCites", value: numberFormat(journal.jif_current), note: `Cuartil JIF: ${journal.jif_quartile || "No reportado"}. Valor de referencia de la revista para el periodo consultado; no se interpreta como una serie histórica del JIF.`, tone: "normal" };
+  return { label: "JIF (JCR)", value: numberFormat(journal.jif_current), note: `Cuartil JIF: ${journal.jif_quartile || "No reportado"}. Valor de referencia de la revista para el periodo consultado; no se interpreta como una serie histórica del JIF.`, tone: "normal" };
 }
 function jifDependencyMetric(journal) {
   const label = "Dependencia del JIF respecto de autocitas";
@@ -2258,7 +2535,7 @@ function jifDependencyMetric(journal) {
 }
 function jciMetric(journal) {
   if (!hasMetricValue(journal.jci)) return { label: "JCI", value: "Dato no disponible", note: "El JCI no está disponible para esta revista en los datos de InCites consultados.", tone: "missing" };
-  return { label: "JCI", value: numberFormat(journal.jci), note: `Cuartil JCI: ${journal.jci_quartile || "No reportado"}`, tone: "normal" };
+  return { label: "JCI (JCR)", value: numberFormat(journal.jci), note: `Cuartil JCI: ${journal.jci_quartile || "No reportado"}`, tone: "normal" };
 }
 
 function productionConcordanceHtml(journal) {
@@ -2321,8 +2598,8 @@ function combinedTimelineEvents(journal, detail, complementary) {
   }
 
   const incitesSeries = sourceSeriesValues(detail?.incites, "wos_documents");
-  const incitesStart = incitesSeries[0]?.year || extractCoverageYears(journal?.wos_historical_range).start;
-  const incitesEnd = incitesSeries.at(-1)?.year || extractCoverageYears(journal?.wos_historical_range).end;
+  const incitesStart = detail?.public_facts?.wos.numericYears[0] || incitesSeries[0]?.year || extractCoverageYears(journal?.wos_historical_range).start;
+  const incitesEnd = detail?.public_facts?.wos.numericYears.at(-1) || incitesSeries.at(-1)?.year || extractCoverageYears(journal?.wos_historical_range).end;
   const hasWosSeriesStart = combined.some(event => {
     const source = String(event.source || "").toLowerCase();
     const type = String(event.event_type_normalized || event.event_type || "").toLowerCase();
@@ -2330,7 +2607,7 @@ function combinedTimelineEvents(journal, detail, complementary) {
   });
   const hasWosEvidence = journal?.wos_status === "Current" || hasHistoricalWosData(detail);
   if (hasWosEvidence && incitesStart && !hasWosSeriesStart) {
-    combined.push({ source: "WoS", event_type: "Data series start", event_year: incitesStart, title: `Serie histórica de InCites disponible desde ${incitesStart}`, reason: "Esta fecha indica el inicio de los datos disponibles y no necesariamente el año oficial de indexación en Web of Science.", synthetic_coverage: true });
+    combined.push({ source: "WoS", event_type: "Data series start", event_year: incitesStart, title: `Primer año con registros disponibles de Web of Science: ${incitesStart}`, reason: "Esta fecha indica el inicio de los datos disponibles y no necesariamente el año oficial de indexación en Web of Science.", synthetic_coverage: true });
   }
   const hasWosSeriesEnd = combined.some(event => {
     const source = String(event.source || "").toLowerCase();
@@ -2338,7 +2615,7 @@ function combinedTimelineEvents(journal, detail, complementary) {
     return (source === "wos" || source.includes("web of science") || source.includes("incites")) && type === "data series end";
   });
   if (hasWosEvidence && incitesEnd && journal?.wos_status !== "Current" && !hasWosSeriesEnd) {
-    combined.push({ source: "WoS", event_type: "Data series end", event_year: incitesEnd, title: `Último año con información histórica disponible en InCites: ${incitesEnd}`, reason: "Esta fecha no necesariamente corresponde al año oficial de desindexación en Web of Science.", synthetic_coverage: true });
+    combined.push({ source: "WoS", event_type: "Data series end", event_year: incitesEnd, title: `Último año con registros disponibles de Web of Science: ${incitesEnd}`, reason: "Esta fecha no necesariamente corresponde al año oficial de desindexación en Web of Science.", synthetic_coverage: true });
   }
 
   normalizedAutomatedEditorialEvents(complementary).forEach(event => {
@@ -2411,7 +2688,7 @@ function timelineHtml(events) {
     const rawSource = String(event.source || "").toLowerCase();
     const sourceClass = event.automated_evidence ? "evidence" : (event.source === "WoS" ? "wos" : rawSource);
     const eventType = event.event_type_normalized || event.event_type;
-    const adverse = ["Discontinuation", "Editorial De-listing", "Production De-listing", "Withdrawn", "Coverage end", "Data series end", "retraction", "expression_of_concern", "withdrawal", "removal"].includes(eventType);
+    const adverse = ["Discontinuation", "Editorial De-listing", "Production De-listing", "Withdrawn", "retraction", "expression_of_concern", "withdrawal", "removal"].includes(eventType);
     const reason = event.reason_normalized || event.reason || "";
     const description = event.automated_evidence ? reason : reasonSpanish(reason, eventType);
     const contextNote = event.procedencia_e6 || String(event.notes || "").match(/^(?:Solo en el corte previo\. Verificar vigencia\. ?)?(?:Fin de cobertura consignado: \d{4}\.)?/)?.[0] || "";
@@ -2532,8 +2809,104 @@ function reasonSpanish(reason, type) {
   return "";
 }
 
+const F230Chart=(()=>{
+const fmt=(v,k)=>k==='sjr'?v.toFixed(3):k==='oa'?v.toFixed(1)+' %':Math.round(v).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nice=n=>{if(!(n>0))return 1;const e=10**Math.floor(Math.log10(n)),x=n/e;return [1,2,2.5,5,10].find(v=>v>=x)*e};
+const windowRows=(rows,full)=>{const end=rows.at(-1).y;const complete=end-(rows.at(-1).p?1:0);return full?rows:rows.filter(r=>r.y>=complete-9)};
+function render(data,available,full=false,zero=false){
+ const {rows,kind:k,id,median,source}=data;const rs=windowRows(rows,full),start=rs[0].y,end=rs.at(-1).y,span=end-start+1;
+ const w=Math.max(270,Math.round(available||740),full&&span>20?Math.min(1450,span*12+75):0),h=k==='sjr'?335:286;
+ const L=w<400?54:66,R=18,T=35,B=k==='sjr'?80:48,base=h-B,area=w-L-R,band=area/span;
+ const X=y=>L+(y-start+.5)*band,vals=rs.map(r=>r.v).filter(Number.isFinite);
+ const min=Math.min(...vals),max=Math.max(...vals,Number.isFinite(median)?median:0);let low=0,high=0,step=0;
+ if(k==='oa'){high=100;step=25}
+ else if(k==='sjr'){
+  const pad=Math.max((max-min)*.14,max*.06,.002);low=zero?0:Math.max(0,min-pad);high=max+pad;step=nice((high-low)/4);low=Math.max(0,Math.floor(low/step+1e-9)*step);high=Math.ceil(high/step-1e-9)*step;
+ }else{step=Math.max(1,nice(max/4));high=Math.max(step,Math.ceil(max/step)*step)}
+ if(high<=low)high=low+step;
+ const Y=v=>base-(v-low)/(high-low)*(base-T);
+ const tick=v=>k==='sjr'?Number(v.toFixed(3)).toLocaleString('en-US',{maximumFractionDigits:3}):k==='oa'?Math.round(v)+'%':Math.round(v).toLocaleString('en-US');
+ const col=source==='scimago'?'#cc640c':source==='wos'?'#7842c4':'#236abe',dark=source==='scimago'?'#8d3d06':source==='wos'?'#552595':'#164c90',sub='#50687b',grid='#dce6ed',partid=id+'-hatch';
+ let g='<svg xmlns="http://www.w3.org/2000/svg" class="a927-chart" role="img" aria-label="'+esc(data.title+'; '+start+' a '+end+'. Datos anuales disponibles en la tabla.')+'" viewBox="0 0 '+w+' '+h+'" style="width:100%;min-width:'+w+'px;height:auto;display:block">';
+ g+='<defs><pattern id="'+partid+'" patternUnits="userSpaceOnUse" width="6" height="6"><rect width="6" height="6" fill="#edf4fa"/><path d="M-2 2L2 -2M0 6L6 0M4 8L8 4" stroke="'+col+'" stroke-width="1.4"/></pattern></defs>';
+ for(let i=0;i<=30;i++){let v=low+i*step;if(v>high+step/100)break;let y=Y(v);g+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+y+'" y2="'+y+'" stroke="'+grid+'" stroke-dasharray="3 4"/><text x="'+(L-9)+'" y="'+(y+4)+'" text-anchor="end" class="a927-axis">'+esc(tick(v))+'</text>'}
+ g+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+base+'" y2="'+base+'" stroke="#91a8b8"/>';
+ const cap=k==='sjr'?'SJR':k==='oa'?'Acceso abierto (%)':k==='cites'?'Citas':'Documentos';g+='<text x="'+L+'" y="17" class="a927-unit">'+cap+'</text>';
+ const every=Math.max(1,Math.ceil(47/band));for(let y=end;y>=start;y-=every){let xx=X(y);g+='<text x="'+xx+'" y="'+(base+19)+'" text-anchor="middle" class="a927-axis">'+y+(rs.find(r=>r.y===y)?.p?'*':rs.find(r=>r.y===y)?.post?'†':'')+'</text>'}
+ if(k==='bar'){
+  for(const r of rs){if(!Number.isFinite(r.v))continue;const x=X(r.y),yy=Y(r.v),bw=Math.max(1,Math.min(38,band*.65)),bh=base-yy;
+   g+='<g data-year="'+r.y+'" data-value="'+r.v+'"><title>'+r.y+(r.p?' (parcial)':r.post?' (posterior a la cobertura)':'')+': '+esc(fmt(r.v,k))+' documentos</title>';
+   if(r.v===0)g+='<circle cx="'+x+'" cy="'+base+'" r="2.8" fill="#fff" stroke="'+col+'" stroke-width="1.5"/>';
+   else g+='<rect x="'+(x-bw/2)+'" y="'+yy+'" width="'+bw+'" height="'+bh+'" rx="'+Math.min(3,bh/2)+'" fill="'+(r.p?'url(#'+partid+')':col)+'" stroke="'+(r.p?col:'none')+'"/>';
+   g+='</g>';
+  }
+ }else{
+  let prev=null;for(const r of rs){if(!Number.isFinite(r.v)){prev=null;continue}if(prev&&r.y===prev.y+1)g+='<line x1="'+X(prev.y)+'" y1="'+Y(prev.v)+'" x2="'+X(r.y)+'" y2="'+Y(r.v)+'" stroke="'+col+'" stroke-width="2.5" stroke-linecap="round" '+(r.p||r.post?'stroke-dasharray="5 4"':'')+'/>';prev=r}
+  for(const r of rs){if(!Number.isFinite(r.v))continue;const rr=span>35?1.7:4;g+='<g data-year="'+r.y+'" data-value="'+r.v+'"><title>'+r.y+(r.p?' (parcial)':r.post?' (posterior a la cobertura)':'')+': '+esc(fmt(r.v,k))+(r.q?' · '+esc(r.q):'')+'</title><circle cx="'+X(r.y)+'" cy="'+Y(r.v)+'" r="'+rr+'" fill="'+(r.p||r.post?'#fff':col)+'" stroke="'+(r.p||r.post?col:'#fff')+'" stroke-width="'+(r.p||r.post?2:1)+'"/></g>'}
+ }
+ if(Number.isFinite(median)&&start<=2024&&end>=2020){g+='<line x1="'+(X(Math.max(start,2020))-band*.48)+'" x2="'+(X(Math.min(end,2024))+band*.48)+'" y1="'+Y(median)+'" y2="'+Y(median)+'" stroke="#344d62" stroke-width="2" stroke-dasharray="6 4"/>'}
+ // Keep labels sparse on narrow screens. Show last value and extrema only if labels do not collide.
+ const all=span<=12&&band>=52;let labels=[];
+ const last=rs.filter(r=>Number.isFinite(r.v)).at(-1),peak=rs.filter(r=>r.v===Math.max(...vals))[0],bottom=k==='sjr'?rs.filter(r=>r.v===min)[0]:null;
+ for(const r of all?rs:[last,peak,bottom].filter(Boolean)){if(!Number.isFinite(r.v)||labels.some(o=>o.y===r.y||Math.abs(X(o.y)-X(r.y))<60&&Math.abs(Y(o.v)-Y(r.v))<34))continue;labels.push(r);let x=Math.max(L+22,Math.min(w-R-20,X(r.y))),y=Math.max(T-6,Y(r.v)-11);g+='<text x="'+x+'" y="'+y+'" text-anchor="middle" class="a927-value" fill="'+dark+'">'+esc(fmt(r.v,k))+(r.p?'*':r.post?'†':'')+'</text>'}
+ if(k==='sjr'){const colors={Q1:['#f6d8b9','#763a07'],Q2:['#fae5ce','#814708'],Q3:['#ffefd9','#855224'],Q4:['#f3f0eb','#65594c']};g+='<text x="'+(L-7)+'" y="'+(h-23)+'" text-anchor="end" class="a927-axis">Cuartil</text>';for(const r of rs){const c=colors[r.q]||['#f2f4f6','#667583'];const bw=Math.max(1,band-2);g+='<g><title>'+r.y+': '+esc(r.q||'No disponible')+'</title><rect x="'+(X(r.y)-bw/2)+'" y="'+(h-41)+'" width="'+bw+'" height="28" rx="3" fill="'+c[0]+'"/>'+(bw>=15?'<text x="'+X(r.y)+'" y="'+(h-23)+'" text-anchor="middle" class="a927-q" fill="'+c[1]+'">'+esc(r.q||'—')+'</text>':'')+'</g>'}}
+ g+='</svg>';
+ return {svg:g,start,end,width:w,low,high,count:rs.length,partial:rs.some(r=>r.p),post:rs.some(r=>r.post),missing:span>rs.filter(r=>Number.isFinite(r.v)).length,fullAvailable:start>rows[0].y||end<rows.at(-1).y};
+}
+return {render,windowRows};
+})();
+
+
+let f230ChartSequence=0;
 function chartBlock(title, series, key, sourceClass, measureLabel = "documentos", options = {}) {
-  const rawValid = sourceSeriesValues(series, key);
+ const yearly=new Map();sourceSeriesValues(series,key).filter(x=>/^(?:19|20)\d{2}$/.test(String(x.year))).forEach(x=>yearly.set(Number(x.year),x));
+ const valid=Array.from(yearly.values()).sort((a,b)=>Number(a.year)-Number(b.year));
+ if(!valid.length)return "";
+ const kind=measureLabel==="SJR"?"sjr":measureLabel==="%"?"oa":measureLabel==="citas"?"cites":measureLabel==="documentos"?"bar":null;
+ const vals=valid.map(x=>Number(x[key]));
+ if(!kind||vals.some(v=>v<0||(kind==="oa"&&v>100)))return f230LegacyChartBlock(title,series,key,sourceClass,measureLabel,options);
+ const currentYear=Number(options.currentYear||0),coverageEnd=Number(options.coverageEnd||0);
+ const rows=valid.map(x=>({y:Number(x.year),v:Number(x[key]),p:Boolean(currentYear&&Number(x.year)>=currentYear),post:Boolean(coverageEnd&&Number(x.year)>coverageEnd),...(options.annotationKey?{q:String(x[options.annotationKey]||"")}:{})}));
+ const baseline=kind==="bar"&&sourceClass==="scopus"&&options.median!=null&&Number.isFinite(Number(options.median))&&Number(options.median)>=0?Number(options.median):null;
+ const model={id:"f230-chart-"+(++f230ChartSequence),kind,title,rows,median:baseline,source:sourceClass==="scopus"?"scimago":sourceClass==="wos"?"wos":"openalex"};
+ const initial=F230Chart.render(model,740,false,false);
+ const formatValue=value=>options.decimals!=null?new Intl.NumberFormat("es-PE",{minimumFractionDigits:options.decimals,maximumFractionDigits:options.decimals}).format(Number(value)):integerFormat(value);
+ const latest=options.headlineItem||valid.at(-1),headlineCurrent=currentYear&&Number(latest.year)>=currentYear?" · año parcial del corte":"";
+ const annotationHead=options.annotationKey?'<th>'+escapeHtml(options.annotationLabel||"Categoría")+'</th>':"";
+ const annotationCells=item=>options.annotationKey?'<td>'+escapeHtml(item[options.annotationKey]||"No reportado")+'</td>':"";
+ const table='<details class="chart-data"><summary>Ver datos anuales</summary><div class="chart-table-wrap"><table><thead><tr><th>Año</th><th>'+escapeHtml(capitalize(measureLabel))+'</th>'+annotationHead+'</tr></thead><tbody>'+valid.map(item=>'<tr><td>'+escapeHtml(String(item.year))+(currentYear&&Number(item.year)>=currentYear?" (parcial del corte)":"")+'</td><td>'+escapeHtml(formatValue(item[key]))+'</td>'+annotationCells(item)+'</tr>').join("")+'</tbody></table></div></details>';
+ const period='<div class="a927-toolbar"><span class="a927-period">'+initial.start+'–'+initial.end+'</span>'+(initial.fullAvailable?'<button type="button" class="a927-toggle" aria-pressed="false">Ver serie completa</button>':"")+(kind==="sjr"?'<button type="button" class="a927-scale" aria-pressed="false">Ver desde cero</button>':"")+'</div>';
+ const sc=kind==="sjr"?'<span class="a927-axis-note">'+f230AxisNote(initial)+'</span> Debajo se muestra el cuartil de cada año. ':"";
+ const med=baseline!=null?'La línea punteada marca '+escapeHtml(numberFormat(baseline))+' documentos, el valor central (mediana) de 2020 a 2024. Sirve para comparar la producción de cada año. ':"";
+ const post=rows.some(x=>x.post)?'<span>† Datos históricos posteriores al fin de la cobertura. </span>':"";
+ const partial=rows.some(x=>x.p)?'<span class="a927-partial-note">'+(initial.partial?'* Año todavía incompleto. ':"")+'</span>':"";
+ const missing=initial.missing?' Sin datos en los años sin marca. ':"";
+ const graph=period+'<div class="chart-wrap a927-wrap" tabindex="0" aria-label="'+escapeHtml(title)+'; gráfica con desplazamiento horizontal si es necesario">'+initial.svg+'</div><p class="chart-help">'+sc+med+post+partial+'<span class="a927-missing">'+missing+'</span></p>';
+ const constant=kind==="oa"&&new Set(vals).size===1;
+ return '<div class="chart-card '+escapeHtml(sourceClass)+' f230-chart" data-f230="'+escapeHtml(JSON.stringify(model))+'" data-f230-full="false" data-f230-zero="false"><div class="chart-card-heading"><h3>'+escapeHtml(title)+'</h3><span>'+escapeHtml(String(latest.year))+': <strong>'+escapeHtml(formatValue(latest[key]))+'</strong>'+(options.annotationKey&&latest[options.annotationKey]?' · '+escapeHtml(String(latest[options.annotationKey])):"")+headlineCurrent+'</span></div>'+(options.contextNote?'<p class="chart-context-note">'+escapeHtml(options.contextNote)+'</p>':"")+(constant?'<p class="a927-constant">'+escapeHtml(formatValue(vals[0]))+' % en los años con datos.</p><details class="a927-constant-chart"><summary>Ver gráfica anual</summary>'+graph+'</details>':graph)+table+'</div>';
+}
+function f230AxisNote(r){return r.low>0?'La escala vertical comienza en '+Number(r.low.toFixed(3))+', no en cero, para apreciar mejor los cambios.':'La escala vertical comienza en cero.';}
+function f230InstallCharts(){
+ const view=document.getElementById("journalContent");if(!view)return;
+ const draw=card=>{
+  const wrap=card.querySelector(".a927-wrap"),w=wrap?.clientWidth;if(!w)return;
+  const m=JSON.parse(card.dataset.f230),r=F230Chart.render(m,w,card.dataset.f230Full==="true",card.dataset.f230Zero==="true");
+  wrap.innerHTML=r.svg;card.querySelector(".a927-period").textContent=r.start+"–"+r.end;
+  const sc=card.querySelector(".a927-axis-note");if(sc)sc.textContent=f230AxisNote(r);
+  const pa=card.querySelector(".a927-partial-note");if(pa)pa.textContent=r.partial?"* Año todavía incompleto. ":"";
+  const miss=card.querySelector(".a927-missing");if(miss)miss.textContent=r.missing?" Sin datos en los años sin marca. ":"";
+ };
+ let frame=0;const schedule=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;view.querySelectorAll("[data-f230]").forEach(draw);});};
+ view.addEventListener("click",e=>{const b=e.target.closest(".a927-toggle,.a927-scale");if(!b)return;const c=b.closest("[data-f230]");if(!c)return;const full=b.classList.contains("a927-toggle"),key=full?"f230Full":"f230Zero",next=c.dataset[key]!=="true";c.dataset[key]=String(next);b.setAttribute("aria-pressed",String(next));b.textContent=full?(next?"Ver últimos años":"Ver serie completa"):(next?"Ver escala ajustada":"Ver desde cero");draw(c);});
+ view.addEventListener("toggle",e=>{if(e.target.open)schedule();},true);
+ new MutationObserver(schedule).observe(view,{childList:true});
+ window.addEventListener("resize",schedule,{passive:true});schedule();
+}
+document.addEventListener("DOMContentLoaded",f230InstallCharts);
+
+function f230LegacyChartBlock(title, series, key, sourceClass, measureLabel = "documentos", options = {}) {
+  const rawValid = sourceSeriesValues(series, key).filter(item=>/^(?:19|20)\d{2}$/.test(String(item.year)));
   const yearly = new Map();
   rawValid.forEach(item => yearly.set(Number(item.year), item));
   const valid = Array.from(yearly.values()).sort((a, b) => Number(a.year) - Number(b.year));
@@ -2543,8 +2916,9 @@ function chartBlock(title, series, key, sourceClass, measureLabel = "documentos"
   const height = 390;
   const padding = { left: 74, right: 34, top: 58, bottom: 64 };
   const values = valid.map(item => Number(item[key]));
-  const maximum = Math.max(...values, 1);
-  const xStep = valid.length > 1 ? (width - padding.left - padding.right) / (valid.length - 1) : 0;
+  const maximum = measureLabel==="%" ? Math.max(...values,100) : Math.max(...values, 1);
+  const firstYear=Number(valid[0].year), lastYear=Number(valid.at(-1).year);
+  const xStep = lastYear > firstYear ? (width - padding.left - padding.right) / (lastYear-firstYear) : 0;
   const chartHeight = height - padding.top - padding.bottom;
   const formatValue = value => options.decimals != null
     ? new Intl.NumberFormat("es-PE", { minimumFractionDigits: options.decimals, maximumFractionDigits: options.decimals }).format(Number(value))
@@ -2553,7 +2927,7 @@ function chartBlock(title, series, key, sourceClass, measureLabel = "documentos"
     ? new Intl.NumberFormat("es-PE", { minimumFractionDigits: 0, maximumFractionDigits: options.decimals }).format(Number(value))
     : integerFormat(value);
   const points = valid.map((item, index) => {
-    const x = valid.length > 1 ? padding.left + index * xStep : width / 2;
+    const x = valid.length > 1 ? padding.left + (Number(item.year)-firstYear) * xStep : width / 2;
     const y = height - padding.bottom - (Number(item[key]) / maximum) * chartHeight;
     return { x, y, year: item.year, value: Number(item[key]), annotation: options.annotationKey ? item[options.annotationKey] : "" };
   });
@@ -2565,9 +2939,14 @@ function chartBlock(title, series, key, sourceClass, measureLabel = "documentos"
   const postPoints = postPointsOnly.length && prePoints.length ? [prePoints.at(-1), ...postPointsOnly] : postPointsOnly;
   const currentPoints = currentPointsOnly.length && prePoints.length ? [prePoints.at(-1), ...currentPointsOnly] : currentPointsOnly;
   const linePoints = pts => pts.map(point => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
-  const mainPolyline = prePoints.length > 1 ? `<polyline class="series-line" points="${linePoints(prePoints)}"></polyline>` : "";
-  const postPolyline = postPoints.length > 1 ? `<polyline class="series-line post-coverage-line" points="${linePoints(postPoints)}"></polyline>` : "";
-  const currentPolyline = currentPoints.length > 1 ? `<polyline class="series-line current-year-line" points="${linePoints(currentPoints)}"></polyline>` : "";
+  const segmented = (pts, cls) => {
+    const runs=[];
+    for(const pt of pts){const run=runs.at(-1);if(run && Number(run.at(-1).year)+1===Number(pt.year)) run.push(pt);else runs.push([pt]);}
+    return runs.filter(run=>run.length>1).map(run=>`<polyline class="${cls}" points="${linePoints(run)}"></polyline>`).join("");
+  };
+  const mainPolyline = segmented(prePoints,"series-line");
+  const postPolyline = segmented(postPoints,"series-line post-coverage-line");
+  const currentPolyline = segmented(currentPoints,"series-line current-year-line");
   let specialZone = "";
   const zonePoints = postPointsOnly.length ? postPointsOnly : currentPointsOnly;
   if (zonePoints.length) {
@@ -2578,11 +2957,11 @@ function chartBlock(title, series, key, sourceClass, measureLabel = "documentos"
     const zoneMid = startX + zoneWidth / 2;
     const zoneClass = postPointsOnly.length ? "post-coverage-zone" : "current-year-zone";
     const labelClass = postPointsOnly.length ? "post-coverage-label" : "current-year-label";
-    const lines = postPointsOnly.length ? ["Periodo posterior", "a la cobertura"] : [`${currentYear}`, "año en curso"];
+    const lines = postPointsOnly.length ? ["Periodo posterior", "a la cobertura"] : [`${currentYear}`, "año parcial del corte"];
     specialZone = `<rect class="${zoneClass}" x="${startX.toFixed(1)}" y="${padding.top}" width="${zoneWidth.toFixed(1)}" height="${chartHeight}"></rect><text class="${labelClass}" x="${zoneMid.toFixed(1)}" y="${padding.top + 16}" text-anchor="middle"><tspan x="${zoneMid.toFixed(1)}" dy="0">${lines[0]}</tspan><tspan x="${zoneMid.toFixed(1)}" dy="13">${lines[1]}</tspan></text>`;
   }
   const pointClass = point => coverageEnd && Number(point.year) > coverageEnd ? "post-coverage-point" : currentYear && Number(point.year) >= currentYear ? "current-year-point" : "";
-  const pointSuffix = point => coverageEnd && Number(point.year) > coverageEnd ? " · posterior al fin de cobertura" : currentYear && Number(point.year) >= currentYear ? " · año en curso" : "";
+  const pointSuffix = point => coverageEnd && Number(point.year) > coverageEnd ? " · posterior al fin de cobertura" : currentYear && Number(point.year) >= currentYear ? " · año parcial del corte" : "";
   const dots = points.map(point => `<circle tabindex="0" class="${pointClass(point)}" cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="6" aria-label="${escapeHtml(String(point.year))}: ${escapeHtml(formatValue(point.value))} ${escapeHtml(measureLabel)}${pointSuffix(point)}"><title>${point.year}: ${formatValue(point.value)} ${measureLabel}${point.annotation ? ` · ${point.annotation}` : ""}${pointSuffix(point)}</title></circle>`).join("");
   const showPointValues = options.showPointValues !== false && points.length <= 14;
   const pointValues = showPointValues ? points.map((point, index) => {
@@ -2592,8 +2971,8 @@ function chartBlock(title, series, key, sourceClass, measureLabel = "documentos"
     return `<text class="point-value ${specialClass}" x="${point.x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle">${escapeHtml(formatValue(point.value))}${point.annotation ? ` · ${escapeHtml(String(point.annotation))}` : ""}</text>`;
   }).join("") : "";
   const labelEvery = valid.length > 22 ? 3 : valid.length > 14 ? 2 : 1;
-  const labels = points.map((point, index) => {
-    const show = index === 0 || index === valid.length - 1 || index % labelEvery === 0;
+  const labels = Array.from({length:lastYear-firstYear+1},(_,i)=>({year:firstYear+i,x:lastYear>firstYear?padding.left+i*xStep:width/2})).map((point, index) => {
+    const show = index === 0 || Number(point.year) === lastYear || index % Math.max(labelEvery,Math.ceil((lastYear-firstYear+1)/14)) === 0;
     return show ? `<text x="${point.x.toFixed(1)}" y="${height - 22}" text-anchor="middle">${escapeHtml(String(point.year))}</text>` : "";
   }).join("");
   const gridLines = [0.25, 0.5, 0.75, 1].map(fraction => {
@@ -2602,7 +2981,7 @@ function chartBlock(title, series, key, sourceClass, measureLabel = "documentos"
     return `<line class="grid-line" x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}"></line><text class="axis-value" x="8" y="${(y + 4).toFixed(1)}">${escapeHtml(formatAxisValue(value))}</text>`;
   }).join("");
   const latest = options.headlineItem || valid[valid.length - 1];
-  const headlineCurrent = currentYear && Number(latest.year) >= currentYear ? " · año en curso" : "";
+  const headlineCurrent = currentYear && Number(latest.year) >= currentYear ? " · año parcial del corte" : "";
   const annotationHead = options.annotationKey ? `<th>${escapeHtml(options.annotationLabel || "Categoría")}</th>` : "";
   const annotationCells = item => options.annotationKey ? `<td>${escapeHtml(item[options.annotationKey] || "No reportado")}</td>` : "";
 
@@ -2616,8 +2995,8 @@ function chartBlock(title, series, key, sourceClass, measureLabel = "documentos"
       <text class="axis-value" x="42" y="${height - padding.bottom + 4}">0</text>
       ${mainPolyline}${postPolyline}${currentPolyline}${dots}${pointValues}${labels}
     </svg></div>
-    <p class="chart-help">Los valores se muestran sobre los puntos; pase el cursor para consultar el detalle.</p>
-    <details class="chart-data"><summary>Ver datos anuales</summary><div class="chart-table-wrap"><table><thead><tr><th>Año</th><th>${escapeHtml(capitalize(measureLabel))}</th>${annotationHead}</tr></thead><tbody>${valid.map(item => `<tr><td>${escapeHtml(String(item.year))}${currentYear && Number(item.year) >= currentYear ? " (en curso)" : ""}</td><td>${escapeHtml(formatValue(item[key]))}</td>${annotationCells(item)}</tr>`).join("")}</tbody></table></div></details>
+    <p class="chart-help">Los años sin datos quedan en blanco. Consulte la tabla para ver los valores exactos.</p>
+    <details class="chart-data"><summary>Ver datos anuales</summary><div class="chart-table-wrap"><table><thead><tr><th>Año</th><th>${escapeHtml(capitalize(measureLabel))}</th>${annotationHead}</tr></thead><tbody>${valid.map(item => `<tr><td>${escapeHtml(String(item.year))}${currentYear && Number(item.year) >= currentYear ? " (parcial del corte)" : ""}</td><td>${escapeHtml(formatValue(item[key]))}</td>${annotationCells(item)}</tr>`).join("")}</tbody></table></div></details>
   </div>`;
 }
 
@@ -2788,59 +3167,66 @@ function openAlexSectionHtml(openalex, journal, detail) {
     const mode = openalex.integration_mode;
     if (!["C", "R", "N"].includes(mode)) return "";
     const title = mode === "C" ? "Vínculo con alcance condicionado" : mode === "R" ? "Correspondencia por confirmar" : "Sin correspondencia vigente";
-    const message = mode === "C" ? "Se conserva un antecedente del vínculo con OpenAlex, pero su alcance no permite atribuir con suficiente certeza las series y evidencias a esta ficha. Por precaución no se presentan como datos vigentes de la revista." : mode === "R" ? "No se ha confirmado una correspondencia suficientemente clara entre esta ficha y una fuente de OpenAlex. No se atribuyen indicadores ni eventos de fuentes cuya identidad está pendiente de confirmación." : "La actualización no recuperó una correspondencia vigente con una fuente de OpenAlex. Esto no significa que la revista carezca de publicaciones, citas o eventos editoriales.";
+    const message = mode === "C" ? "La relación entre la revista y la fuente de OpenAlex requiere confirmación. Las series y evidencias quedan en reserva." : mode === "R" ? "La correspondencia con una fuente de OpenAlex está pendiente de confirmar. Los indicadores y eventos quedan en reserva." : "Sin correspondencia vigente con una fuente de OpenAlex en la última actualización.";
     const date = openalex.antecedent?.source_updated_date;
-    return `<section class="journal-section openalex-section"><div class="section-heading"><div><p class="section-kicker">Fuente bibliométrica abierta</p><h2>Análisis complementario con OpenAlex</h2></div></div><div class="openalex-quality"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(message)}</p>${openalex.antecedent?.available ? `<p>Se conserva el antecedente para trazabilidad.${date ? ` Fecha de actualización del registro anterior: ${escapeHtml(formatPublicDate(date.slice(0, 10)))}.` : ""}</p>` : ""}<p>Esta limitación corresponde a la calidad o disponibilidad de datos; no implica malas prácticas ni modifica el estado oficial o la evaluación cuantitativa.</p></div></section>`;
+    return `<section class="journal-section openalex-section"><div class="section-heading"><div><p class="section-kicker">Fuente bibliométrica abierta</p><h2>Producción científica y alcance · OpenAlex</h2></div></div><div class="openalex-quality"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(message)}</p>${openalex.antecedent?.available ? `<p>Se conserva el antecedente para trazabilidad.${date ? ` Fecha de actualización del registro anterior: ${escapeHtml(formatPublicDate(date.slice(0, 10)))}.` : ""}</p>` : ""}</div></section>`;
   }
   const source = openalex.source;
   const production = openalex.production_by_year || [];
   const assessment = openAlexCoverageAssessment(openalex, journal, detail);
   const hIndex = source.summary_stats?.h_index;
-  const oaShare = openalex.oa_share == null ? "Sin dato" : `${openalex.oa_share} %`;
+  const observedYears=new Set(production.map(r=>Number(r.year)));
+  const rawYears=(Array.isArray(source.counts_by_year)?source.counts_by_year:[]).filter(r=>observedYears.has(Number(r.year)));
+  const hasCount=(r,k)=>r[k]!==null&&r[k]!==undefined&&r[k]!==""&&Number.isInteger(Number(r[k]))&&Number(r[k])>=0;
+  const citationSeries=rawYears.filter(r=>hasCount(r,"cited_by_count")).map(r=>({year:r.year,cited_by_count:Number(r.cited_by_count)}));
+  const oaSeries=rawYears.map(r=>({year:r.year,share:hasCount(r,"oa_works_count")&&hasCount(r,"works_count")&&Number(r.works_count)>0&&Number(r.oa_works_count)<=Number(r.works_count)?100*Number(r.oa_works_count)/Number(r.works_count):null}));
+  const oaEligible=rawYears.filter(r=>Number(r.year)<F199_PARTIAL_YEAR&&hasCount(r,"works_count")&&Number(r.works_count)>0);
+  const allComplete=rawYears.length===observedYears.size&&new Set(rawYears.map(r=>Number(r.year))).size===rawYears.length&&oaEligible.length&&oaEligible.every(r=>hasCount(r,"oa_works_count")&&Number(r.oa_works_count)<=Number(r.works_count))&&rawYears.filter(r=>Number(r.year)<F199_PARTIAL_YEAR).every(r=>hasCount(r,"works_count"));
+  const oaDen=oaEligible.reduce((a,r)=>a+Number(r.works_count),0);
+  const oaNum=oaEligible.reduce((a,r)=>a+(hasCount(r,"oa_works_count")?Number(r.oa_works_count):0),0);
+  const oaShare=allComplete&&oaDen?numberFormat(100*oaNum/oaDen)+" %":"Sin dato";
+  const oaYearRange=oaEligible.length?Math.min(...oaEligible.map(r=>Number(r.year)))+"–"+Math.max(...oaEligible.map(r=>Number(r.year))):"";
+  const annualCitation=chartBlock("Citas recibidas cada año",citationSeries,"cited_by_count","openalex-citations","citas",{currentYear:F199_PARTIAL_YEAR,contextNote:"Citas recibidas en cada año por las publicaciones asociadas a la fuente en OpenAlex, sean recientes o antiguas."});
+  const annualOA=chartBlock("Publicaciones en acceso abierto por año",oaSeries,"share","openalex","%",{currentYear:F199_PARTIAL_YEAR,decimals:1,contextNote:"Proporción de documentos en acceso abierto de los documentos registrados en ese año. Si falta el recuento de acceso abierto o el total de publicaciones es cero, no se calcula porcentaje."});
   const quality = openAlexQualityHtml(openalex.quality_flags || []);
   const openAlexUrl = source.id || "";
-  const recentProduction = sourceSeriesValues(production, "works_count")
-    .filter(item => Number(item.year) >= 2020);
-  const chartSeries = recentProduction.length >= 3 ? recentProduction : production;
+  const chartSeries = production;
   const chartPeriod = sourceSeriesRange(chartSeries, "works_count");
   const productionChartTitle = chartPeriod
     ? `Producción registrada en OpenAlex (${chartPeriod})`
     : "Producción registrada en OpenAlex";
-  const citationsChartTitle = chartPeriod
-    ? `Citas acumuladas de documentos publicados por año en OpenAlex (${chartPeriod})`
-    : "Citas acumuladas de documentos publicados por año en OpenAlex";
-  const citationsContextNote = "Los documentos publicados en los años más recientes han tenido menos tiempo para acumular citas. Estos valores no deben interpretarse por sí solos como una disminución del impacto de la revista.";
-  const narrative = assessment.incomplete ? "" : openAlexNarrative(chartSeries, openalex.oa_share);
+  const narrative = assessment.incomplete || openalex.shared_source ? "" : openAlexNarrative(rawYears.filter(r=>hasCount(r,"works_count")), openalex.oa_share, assessment.historicalOnly);
   const historicalReference = assessment.incomplete || assessment.historicalOnly;
   const metricNote = historicalReference
-    ? "Referencia histórica del registro enlazado; no se utiliza para evaluar la actividad reciente."
-    : "Total atribuido por OpenAlex";
+    ? "Datos históricos del registro de OpenAlex."
+    : "Total del registro de fuente en OpenAlex";
   const citationNote = historicalReference
-    ? "Referencia histórica del registro enlazado; no se utiliza para evaluar la actividad reciente."
-    : "Conteo acumulado en OpenAlex";
+    ? "Datos históricos del registro de OpenAlex."
+    : "Total acumulado del registro de fuente";
   const indexNote = historicalReference
-    ? "Referencia histórica del registro enlazado; no se utiliza para evaluar la situación reciente."
-    : "Indicador calculado por OpenAlex";
-  const oaNote = assessment.incomplete
-    ? "Proporción calculada sobre la serie incompleta; no se utiliza en la evaluación reciente."
+    ? "Datos históricos del registro de OpenAlex."
+    : "Número h de publicaciones con al menos h citas, según OpenAlex";
+  const oaNote = !allComplete ? "No hay información suficiente para calcular el porcentaje de toda la serie." : assessment.incomplete
+    ? "Proporción referida a la serie incompleta disponible."
     : assessment.historicalOnly
-      ? "Proporción calculada sobre la serie histórica recuperada; no se utiliza en la evaluación actual."
-      : "Participación en la serie utilizada";
+      ? "Proporción correspondiente a la serie histórica disponible."
+      : "Documentos registrados en años completos "+oaYearRange+".";
 
+  const extraCharts=annualCitation+annualOA;
   const charts = assessment.incomplete
-    ? `<details class="openalex-history-details"><summary>Ver serie histórica incompleta recuperada de OpenAlex</summary><p>Estos datos se conservan para trazabilidad, pero no se utilizan para evaluar la tendencia actual de la revista.</p><div class="charts-grid openalex-charts">${chartBlock("Producción histórica registrada en OpenAlex", production, "works_count", "openalex", "documentos", { currentYear: new Date().getFullYear() })}${chartBlock("Citas acumuladas de documentos publicados por año en OpenAlex", production, "cited_by_count", "openalex-citations", "citas", { currentYear: new Date().getFullYear(), contextNote: citationsContextNote })}</div></details>`
-    : `<div class="charts-grid openalex-charts">${chartBlock(productionChartTitle, chartSeries, "works_count", "openalex", "documentos", { currentYear: new Date().getFullYear() })}${chartBlock(citationsChartTitle, chartSeries, "cited_by_count", "openalex-citations", "citas", { currentYear: new Date().getFullYear(), contextNote: citationsContextNote })}</div>${sourceSeriesValues(production, "works_count").some(item => Number(item.year) < 2020) ? `<details class="openalex-history-details"><summary>Ver trayectoria histórica completa</summary><div class="charts-grid openalex-charts">${chartBlock("Producción histórica registrada en OpenAlex", production, "works_count", "openalex", "documentos", { currentYear: new Date().getFullYear() })}${chartBlock("Citas acumuladas de documentos publicados por año en OpenAlex", production, "cited_by_count", "openalex-citations", "citas", { currentYear: new Date().getFullYear(), contextNote: citationsContextNote })}</div></details>` : ""}`;
+    ? `<details class="openalex-history-details"><summary>Ver serie histórica incompleta recuperada de OpenAlex</summary><p>Estos datos se conservan para trazabilidad, pero no se utilizan para evaluar la tendencia actual de la revista.</p><div class="charts-grid openalex-charts">${chartBlock("Producción histórica registrada en OpenAlex", production, "works_count", "openalex", "documentos", { currentYear: F199_PARTIAL_YEAR })}${extraCharts}</div></details>`
+    : `<div class="charts-grid openalex-charts">${chartBlock(productionChartTitle, chartSeries, "works_count", "openalex", "documentos", { currentYear: F199_PARTIAL_YEAR })}${extraCharts}</div>`;
 
   return `
     <section class="journal-section openalex-section">
       <div class="section-heading">
-        <div><p class="section-kicker">Fuente bibliométrica abierta</p><h2>Análisis complementario con OpenAlex</h2></div>
+        <div><p class="section-kicker">Fuente bibliométrica abierta</p><h2>Producción científica y alcance · OpenAlex</h2></div>
       </div>
       <p class="openalex-intro">OpenAlex aporta una lectura adicional sobre producción, citación, acceso abierto y procedencia institucional. No sustituye el estado oficial de Scopus, Web of Science o DOAJ.</p>
       ${openalex.shared_source ? `<div class="openalex-quality"><strong>Fuente compartida en OpenAlex</strong><p>OpenAlex agrupa este registro con otras fichas del catálogo. Los indicadores describen la fuente enlazada y pueden incluir más de una identidad editorial. No se atribuyen automáticamente retractaciones a esta revista a partir de ese vínculo compartido.</p></div>` : ""}
       ${openalex.integration_mode === "P" ? `<p class="chart-context-note">Vínculo favorable con información básica disponible. El enriquecimiento de temas, países e instituciones y la consulta exhaustiva de retractaciones están pendientes.</p>` : ""}
       ${assessment.incomplete ? openAlexCoverageWarningHtml(assessment) : ""}
-      ${openAlexComplementaryEvaluationHtml(openalex, assessment)}
+      
       <div class="openalex-metrics">
         ${openAlexMetric("Documentos registrados", source.works_count == null ? "Sin dato" : integerFormat(source.works_count), metricNote)}
         ${openAlexMetric("Citas registradas", source.cited_by_count == null ? "Sin dato" : integerFormat(source.cited_by_count), citationNote)}
@@ -2852,6 +3238,7 @@ function openAlexSectionHtml(openalex, journal, detail) {
       ${quality}
       ${assessment.incomplete && Object.values(openalex.top || {}).some(items => Array.isArray(items) && items.length) ? `<p class="chart-context-note">Descriptores obtenidos del registro incompleto enlazado en OpenAlex. Pueden no representar de forma exhaustiva la actividad de la revista.</p>` : ""}
       ${openAlexExplorerHtml(openalex.top || {})}
+      ${f199OpenAlexAdvancedHtml(openalex, assessment, !!annualOA)}
       <div class="openalex-source-note">
         <span><strong>Fuente:</strong> ${escapeHtml(source.display_name || "OpenAlex")}${source.host_organization_name ? ` · ${escapeHtml(source.host_organization_name)}` : ""}</span>
         ${source.updated_date ? `<span><strong>Actualización del registro:</strong> ${escapeHtml(formatDate(source.updated_date))}</span>` : ""}
@@ -2866,7 +3253,8 @@ function latestCompleteSourceValue(series, key, lastCompleteYear) {
 }
 
 function openAlexCoverageAssessment(openalex, journal, detail) {
-  const currentYear = new Date().getFullYear();
+  if (detail?.public_facts) return detail.public_facts.oa;
+  const currentYear = F199_PARTIAL_YEAR;
   const lastCompleteYear = currentYear - 1;
   const series = sourceSeriesValues(openalex?.production_by_year, "works_count")
     .filter(item => Number(item.year) <= lastCompleteYear);
@@ -2909,7 +3297,7 @@ function openAlexCoverageAssessment(openalex, journal, detail) {
   }
   if (strongMismatch && reference) {
     const oaValue = openAlexAtReference ? Number(openAlexAtReference.works_count) : 0;
-    reasons.push(`para ${reference.year}, OpenAlex registra ${integerFormat(oaValue)} documentos frente a ${integerFormat(reference.value)} en otra fuente bibliométrica integrada`);
+    reasons.push(`los registros de ${reference.year} muestran una diferencia importante frente a otra fuente consultada`);
   }
 
   const explanation = incomplete
@@ -3023,14 +3411,13 @@ function openAlexMetric(label, value, note) {
   return `<div class="openalex-metric ${availabilityClass}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(note)}</small></div>`;
 }
 
-function openAlexNarrative(series, oaShare) {
-  const currentYear = new Date().getFullYear();
+function openAlexNarrative(series, oaShare, historicalOnly=false) {
+  const currentYear = F199_PARTIAL_YEAR;
   const complete = (series || [])
     .filter(item => Number.isFinite(Number(item.year)) && Number.isFinite(Number(item.works_count)) && Number(item.year) <= currentYear - 1)
     .sort((a, b) => Number(a.year) - Number(b.year));
   if (!complete.length) return "";
 
-  const peak = complete.reduce((best, item) => Number(item.works_count) > Number(best.works_count) ? item : best, complete[0]);
   const lastYear = Number(complete.at(-1).year);
   const recent = consecutiveSourceWindow(complete, "works_count", lastYear, 5);
   const previous = consecutiveSourceWindow(complete, "works_count", lastYear - 5, 5);
@@ -3041,23 +3428,23 @@ function openAlexNarrative(series, oaShare) {
     const previousAverage = previous.reduce((sum, item) => sum + Number(item.works_count), 0) / 5;
     if (previousAverage > 0) {
       const change = ((recentAverage - previousAverage) / previousAverage) * 100;
-      const direction = change > 5 ? "un aumento" : change < -5 ? "una disminución" : "una trayectoria estable";
-      trend = ` En los cinco años completos más recientes, el promedio anual fue de ${integerFormat(Math.round(recentAverage))} documentos, frente a ${integerFormat(Math.round(previousAverage))} en los cinco años completos anteriores, lo que representa ${direction} (${change >= 0 ? "+" : ""}${change.toFixed(1)} %).`;
+      const direction = change > 5 ? "un aumento" : change < -5 ? "una disminución" : "una variación reducida";
+      trend = `OpenAlex registra ${direction} de producción entre los periodos ${lastYear-9}–${lastYear-5} y ${lastYear-4}–${lastYear} (${change >= 0 ? "+" : ""}${numberFormat(change)} %).`;
+    } else {
+      comparisonLimit = "La variación porcentual queda sin calcular: el periodo anterior registra cero publicaciones." ;
     }
   } else if (complete.length >= 5) {
-    comparisonLimit = " No se dispone de dos periodos consecutivos de cinco años completos comparables, por lo que no se calcula una variación estructural entre quinquenios.";
+    comparisonLimit = "La comparación requiere dos periodos consecutivos de cinco años completos.";
   }
-  const oa = oaShare == null ? "" : ` La proporción de producción en acceso abierto registrada es de ${escapeHtml(String(oaShare))} %.`;
   const firstYear = Number(complete[0].year);
   const lastCompleteYear = currentYear - 1;
-  const historical = lastYear < lastCompleteYear;
+  const historical = historicalOnly || lastYear < lastCompleteYear;
   const heading = historical
-    ? `Lectura descriptiva del periodo disponible ${firstYear}–${lastYear}`
-    : "Lectura descriptiva de la serie reciente";
-  const limitation = historical
-    ? " Esta trayectoria es histórica y no permite establecer el comportamiento actual de la revista."
-    : "";
-  return `<div class="openalex-narrative"><strong>${escapeHtml(heading)}</strong><p>La mayor producción anual del periodo mostrado se registró en ${escapeHtml(String(peak.year))}, con ${integerFormat(peak.works_count)} documentos.${trend}${comparisonLimit}${oa} Las citas de los años más recientes deben interpretarse considerando su menor tiempo de acumulación.${limitation}</p></div>`;
+    ? `Evolución histórica de la producción (${firstYear}–${lastYear})`
+    : "Evolución de la producción";
+  const limitation = "";
+  const text=trend||comparisonLimit||(complete.length<5?"La serie dispone de menos de cinco años completos.":"");
+  return text||historical?`<div class="openalex-narrative"><strong>${escapeHtml(heading)}</strong><p>${escapeHtml(text+limitation)}</p></div>`:"";
 }
 
 function openAlexQualityHtml(flags) {
@@ -3132,44 +3519,254 @@ function automatedPendingText(complementary) {
     : "Consulta de eventos editoriales pendiente";
 }
 
-function automatedQualitativeSectionHtml(complementary, detail) {
-  const evidence = collectAutomatedFindings(complementary, detail);
-  let content = "";
-  let badge = '<span class="section-result-badge neutral">No ejecutada</span>';
-
-  if (!complementary) {
-    content = `<div class="automated-status not-run"><span>Estado</span><strong>No ejecutada</strong></div>`;
-  } else if (!evidence.length && complementary.f8) {
-    badge = complementary.f8.query_status === "complete_no_findings" ? '<span class="section-result-badge neutral">Sin hallazgos en OpenAlex</span>' : '<span class="section-result-badge pending">Alcance limitado</span>';
-    content = `<div class="automated-status no-results"><span>Resultado</span><strong>${escapeHtml(f8CoverageText(complementary))}</strong></div>`;
-  } else if (!evidence.length && complementary.openalex?.integration_mode) {
-    badge = '<span class="section-result-badge pending">Consulta pendiente</span>';
-    content = `<div class="automated-status not-run"><span>Alcance</span><strong>${escapeHtml(automatedPendingText(complementary))}</strong></div><p class="automated-caveat">Consultar datos bibliométricos no equivale a buscar retractaciones. No encontrar eventos no demuestra su inexistencia ni avala a la revista.</p>`;
-  } else if (!evidence.length) {
-    badge = '<span class="section-result-badge positive">Sin hallazgos</span>';
-    content = `<div class="automated-status no-results"><span>Resultado</span><strong>Sin hallazgos en las consultas automatizadas ejecutadas</strong></div>`;
-  } else {
-    badge = '<span class="section-result-badge observed">Hallazgos localizados</span>';
-    const stats = automatedPriorityStats(complementary);
-    const visible = evidence.slice(0, 4);
-    const extra = evidence.slice(4);
-    content = `
-      <div class="automated-narrative high">
-        <h3>${escapeHtml(automatedPrioritySentence(stats))}</h3>
-        <p>${escapeHtml(automatedEvidenceExplanation(stats))}</p>
-        <p class="automated-caveat">Estos eventos no permiten, por sí solos, concluir sobre la integridad global de la revista. Su finalidad es aportar contexto verificable para una decisión editorial o académica mejor informada.</p>
-      </div>
-      <div class="automated-findings">${visible.map(automatedFindingCardHtml).join("")}${extra.length ? `<details class="automated-more"><summary>Ver ${extra.length} hallazgo(s) adicional(es)</summary><div>${extra.map(automatedFindingCardHtml).join("")}</div></details>` : ""}</div>`;
+// F233: simple public reading. Precise evidence, bounded statements, no automatic verdict.
+function f233Context(events){
+  const formal=events.filter(e=>!e.f8Only&&e.metadataSource!=="openalex");
+  const years=new Map();
+  let dated=0,rwLimited=0,reasonText=0;
+  for(const e of formal){
+    const d=String(e.date||"");
+    if(e.dateDiscrepancy||e.dateSource==="Crossref"||!/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(d))continue;
+    const y=Number(d.slice(0,4));
+    if(y<1800||y>F199_PARTIAL_YEAR)continue;
+    if(d.length>=7&&(Number(d.slice(5,7))<1||Number(d.slice(5,7))>12))continue;
+    if(d.length===10){const dt=new Date(d+"T00:00:00Z");if(!Number.isFinite(dt.getTime())||dt.toISOString().slice(0,10)!==d)continue;}
+    dated++;years.set(y,(years.get(y)||0)+1);
   }
-
-  return `<section class="journal-section qualitative-automated-section">
-    <div class="section-heading">
-      <div><p class="section-kicker">Revisión automatizada de fuentes externas</p><h2>Evaluación cualitativa automatizada</h2></div>
-      ${badge}
-    </div>
-    ${content}
-    ${f8CoverageHtml(complementary)}
-  </section>`;
+  const sortedYears=[...years.keys()].sort((a,b)=>a-b);
+  const text=[];
+  if(dated){
+    const first=sortedYears[0],last=sortedYears.at(-1);
+    let sentence=dated===1?"El aviso fechado corresponde a "+first: "Los avisos fechados corresponden "+(first===last?"a "+first:"al periodo "+first+"–"+last);
+    const ordered=[...years].sort((a,b)=>b[1]-a[1]||a[0]-b[0]);
+    if(years.size>1&&dated>=3&&ordered[0][1]>=2&&ordered[0][1]>ordered[1][1])sentence+=", con más avisos en "+ordered[0][0]+" ("+integerFormat(ordered[0][1])+(ordered[0][0]===F199_PARTIAL_YEAR?" hasta el corte":"")+")";
+    text.push(sentence+".");
+  }else if(formal.length)text.push(formal.length===1?"Fecha del aviso pendiente de confirmar.":"Fechas de los avisos pendientes de confirmar.");
+  // Only exact, previously observed Retraction Watch labels; other source wording remains in individual notices.
+  const labels=new Map([
+  [
+    "falsification/fabrication of data",
+    "falsificación o fabricación de datos"
+  ],
+  [
+    "false/forged authorship",
+    "autoría falsa o falsificada"
+  ],
+  [
+    "lack of approval from author",
+    "falta de aprobación del autor"
+  ],
+  [
+    "unreliable results and/or conclusions",
+    "resultados o conclusiones poco fiables"
+  ],
+  [
+    "concerns/issues about data",
+    "dudas o problemas con los datos"
+  ],
+  [
+    "duplication of/in image",
+    "duplicación de imágenes"
+  ],
+  [
+    "concerns/issues about image",
+    "dudas o problemas con las imágenes"
+  ],
+  [
+    "concerns/issues about results and/or conclusions",
+    "dudas sobre los resultados o conclusiones"
+  ],
+  [
+    "concerns/issues about authorship/affiliation",
+    "dudas sobre autoría o afiliación"
+  ],
+  [
+    "original data and/or images not provided and/or not available",
+    "datos o imágenes originales no disponibles"
+  ],
+  [
+    "compromised peer review",
+    "revisión por pares comprometida"
+  ],
+  [
+    "concerns/issues about peer review",
+    "dudas sobre la revisión por pares"
+  ],
+  [
+    "unreliable data",
+    "datos poco fiables"
+  ],
+  [
+    "conflict of interest",
+    "conflictos de interés"
+  ],
+  [
+    "error in image",
+    "errores en imágenes"
+  ],
+  [
+    "duplication of/in article",
+    "duplicación de contenido en artículos"
+  ],
+  [
+    "duplication of data",
+    "duplicación de datos"
+  ],
+  [
+    "error in data",
+    "errores en datos"
+  ],
+  [
+    "lack of irb/iacuc approval and/or compliance",
+    "problemas de aprobación o cumplimiento ético"
+  ],
+  [
+    "manipulation of images",
+    "manipulación de imágenes"
+  ],
+  [
+    "concerns/issues about referencing/attributions",
+    "problemas de referencias o atribución"
+  ],
+  [
+    "error in methods",
+    "errores en métodos"
+  ],
+  [
+    "error in analyses",
+    "errores en análisis"
+  ],
+  [
+    "error in results and/or conclusions",
+    "errores en resultados o conclusiones"
+  ],
+  [
+    "concerns/issues about methods",
+    "dudas sobre métodos"
+  ],
+  [
+    "plagiarism of image",
+    "plagio de imágenes"
+  ],
+  [
+    "unreliable image",
+    "imágenes poco fiables"
+  ],
+  [
+    "plagiarism of/in article",
+    "plagio en artículos"
+  ],
+  [
+    "results not reproducible",
+    "resultados no reproducibles"
+  ],
+  [
+    "plagiarism of text",
+    "plagio de texto"
+  ],
+  [
+    "false/forged affiliation",
+    "afiliación falsa o falsificada"
+  ],
+  [
+    "falsification/fabrication of image",
+    "falsificación o fabricación de imágenes"
+  ],
+  [
+    "plagiarism of data",
+    "plagio de datos"
+  ],
+  [
+    "manipulation of data",
+    "manipulación de datos"
+  ],
+  [
+    "falsification/fabrication of results",
+    "falsificación o fabricación de resultados"
+  ]
+]);
+  const themes=new Map(),summaryThemes=new Map();
+  for(const e of formal){
+    const reason=String(e.reason||"").trim();if(!reason)continue;
+    if(reason.startsWith("Retraction Watch:")){
+      const tokens=new Set(reason.slice("Retraction Watch:".length).split(";").map(x=>x.trim().toLowerCase()).filter(Boolean));
+      if(tokens.has("notice - limited or no information"))rwLimited++;
+      if([...tokens].some(t=>t!=="notice - limited or no information"))reasonText++;
+      const localGroups=new Set();
+      for(const token of tokens){const label=labels.get(token);if(label){themes.set(label,(themes.get(label)||0)+1);localGroups.add(["dudas o problemas con los datos","errores en datos","datos poco fiables"].includes(label)?"problemas con los datos":label);}}
+      for(const group of localGroups)summaryThemes.set(group,(summaryThemes.get(group)||0)+1);
+    }else reasonText++;
+  }
+  const ranked=[...themes].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"es"));
+  if(ranked.length)text.push("Retraction Watch registra motivos como "+joinSpanish([...summaryThemes].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"es")).slice(0,3).map(([k])=>k))+".");
+  else {
+    // A short source-provided reason for a single retraction can be displayed literally, never inferred.
+    const retracts=formal.filter(e=>e.type==="retraction");
+    const reason=String(retracts[0]?.reason||"").trim();
+    const source=String(retracts[0]?.source||"");
+    if(retracts.length===1&&reason&&reason.length<=180&&!reason.startsWith("Retraction Watch:")&&/Editorial|Crossref|Retraction Watch/i.test(source))text.push("Motivo comunicado de la retractación: «"+reason+"»");
+    else if(formal.length&&!reasonText){if(!dated)text[0]=formal.length===1?"Fecha y motivo del aviso pendientes de confirmar.":"Fechas y motivos de los avisos pendientes de confirmar.";else text.push("Información sobre motivos pendiente de confirmar.");}
+    else if(formal.length&&reasonText)text.push("Los motivos comunicados están disponibles en el detalle.");
+  }
+  const scope=[];
+  if(dated&&dated<formal.length)scope.push("Fecha disponible para "+integerFormat(dated)+" de "+integerFormat(formal.length)+" avisos.");
+  if(rwLimited)scope.push("Retraction Watch registra información limitada sobre "+integerFormat(rwLimited)+(rwLimited===1?" aviso.":" avisos."));
+  if(ranked.length)scope.push("Categorías de motivos reconocidas: "+ranked.map(([k,n])=>k+" ("+integerFormat(n)+")").join("; ")+". Un aviso puede incluir varios motivos.");
+  return {text,scope};
+}
+function f233Coverage(c){
+  const r=c?.f8,cr=c?.crossref,short=[],detail=[];
+  const crossrefComplete=["complete_no_findings","complete_with_findings"].includes(cr?.status);
+  if(r){
+    if(r.query_status==="partial")short.push("Consulta de OpenAlex parcial.");
+    if(r.query_status==="not_attributable")short.push("Resultados de OpenAlex sin atribución a esta revista.");
+    if(r.query_status==="complete_no_findings")detail.push("OpenAlex: consulta concluida sin obras marcadas como retractadas para la fuente vinculada.");
+    else if(r.query_status==="complete_with_findings")detail.push("OpenAlex: consulta concluida para la fuente vinculada.");
+    else if(r.query_status==="partial")detail.push("OpenAlex: consulta parcial para la fuente vinculada.");
+    else if(r.query_status==="not_attributable")detail.push("OpenAlex: resultados sin atribución a esta revista.");
+    if(r.query_status!=="not_attributable")detail.push("Fecha de consulta de OpenAlex: "+F8_CUTOFF+".");
+    if(Number(r.reserved)>0)short.push(integerFormat(r.reserved)+(Number(r.reserved)===1?" registro pendiente de verificación.":" registros pendientes de verificación."));
+  }
+  if(crossrefComplete)detail.push("Crossref: consulta de avisos prioritarios concluida.");
+  return {short,detail};
+}
+function automatedQualitativeSectionHtml(complementary,detail){
+  const events=normalizedAutomatedEditorialEvents(complementary);
+  const evidence=collectAutomatedFindings(complementary,detail);
+  return f234EditorialHtml(events,evidence,complementary);
+}
+function f234EditorialHtml(events,evidence,complementary){
+  const coverage=f233Coverage(complementary);
+  const f8=complementary?.f8,cr=complementary?.crossref;
+  let badge='<span class="section-result-badge neutral">Consulta pendiente</span>';
+  let content="";
+  if(!events.length){
+    const lines=[];
+    const complete=f8?.query_status==="complete_no_findings",crossrefComplete=cr?.status==="complete_no_findings";
+    if(complete)lines.push("Sin obras marcadas como retractadas en la consulta de OpenAlex.");
+    if(crossrefComplete)lines.push("Sin avisos prioritarios en la consulta de Crossref.");
+    lines.push(...coverage.short);
+    if(!lines.length)lines.push("Consulta de antecedentes editoriales pendiente o sin resultados disponibles.");
+    badge='<span class="section-result-badge neutral">'+(complete||crossrefComplete?"Sin hallazgos en la consulta":coverage.short.length?"Alcance limitado":"Consulta pendiente")+'</span>';
+    content='<p class="f233-reading">'+escapeHtml(lines.join(" "))+'</p>';
+    if(coverage.detail.length)content+='<details class="automated-more f233-details"><summary>Ver alcance de la consulta</summary><p>'+escapeHtml(coverage.detail.join(" "))+'</p></details>';
+  }else{
+    const summary=f231EditorialSummary(complementary,events.map(e=>({markOnly:!!e.f8Only||e.metadataSource==="openalex",event_type:e.type})));
+    const context=f233Context(events);
+    const sources=["Retraction Watch","Crossref","OpenAlex","Editorial"].filter(label=>events.some(e=>String(e.source||"").toLowerCase().includes(label.toLowerCase()))||label==="Editorial"&&events.some(e=>String(e.source||"").includes("editor"))||label==="Retraction Watch"&&events.some(e=>String(e.reason||"").startsWith("Retraction Watch:")));
+    const detailContext=[...coverage.detail,...context.scope];
+    const visible=evidence.slice(0,4),extra=evidence.slice(4);
+    badge='<span class="section-result-badge observed">Hallazgos localizados</span>';
+    content='<div class="automated-narrative f232-context f233-reading"><h3>'+escapeHtml(summary.replace(/\.$/,""))+'</h3>'+
+      (context.text.length?'<p>'+escapeHtml(context.text.join(" "))+'</p>':"")+
+      (coverage.short.length?'<p class="f233-scope">'+escapeHtml(coverage.short.join(" "))+'</p>':"")+
+      (sources.length?'<p class="f233-sources">Fuentes: '+escapeHtml(joinSpanish(sources))+'.</p>':"")+'</div>'+
+      '<details class="automated-more f233-details"><summary>Ver detalle de los antecedentes ('+integerFormat(evidence.length)+')</summary>'+
+      (detailContext.length?'<p class="f233-scope">'+escapeHtml(detailContext.join(" "))+'</p>':"")+
+      '<div class="automated-findings">'+visible.map(automatedFindingCardHtml).join("")+
+      (extra.length?'<details class="automated-more"><summary>Ver '+integerFormat(extra.length)+' registros adicionales</summary><div>'+extra.map(automatedFindingCardHtml).join("")+'</div></details>':"")+'</div></details>';
+  }
+  return '<section class="journal-section qualitative-automated-section"><div class="section-heading"><div><h2>Detección automática de señales de integridad</h2></div>'+badge+'</div>'+content+'</section>';
 }
 
 function automatedEvidenceExplanation(stats) {
@@ -3184,14 +3781,14 @@ function collectAutomatedFindings(complementary, detail) {
   if (!complementary) return [];
   return normalizedAutomatedEditorialEvents(complementary).map(event => ({
     tone: "high",
-    type: event.f8Only ? "Obra marcada como retractada por OpenAlex" : editorialEventLabel(event.type),
+    type: event.f8Only || event.metadataSource==="openalex" ? "Obra marcada como retractada por OpenAlex" : editorialEventLabel(event.type),
     title: cleanEditorialDisplayTitle(event.title) || `${editorialEventLabel(event.type)} documentada`,
-    date: event.date || "",
+    date: event.f8Only || event.metadataSource==="openalex" ? "" : event.date || "",
     source: event.source || "Fuente externa",
     url: event.url || "",
     workDoi: event.workDoi || "",
     noticeDoi: event.noticeDoi || "",
-    reason: event.reason || "",
+    reason: event.metadataSource==="openalex" ? "" : event.reason || "",
     publicationDate: event.publicationDate || "", dateSource: event.dateSource || "", dateDiscrepancy: !!event.dateDiscrepancy, crossrefDates: event.crossrefDates || []
   }));
 }
@@ -3206,7 +3803,7 @@ function automatedFindingCardHtml(finding) {
       ${finding.publicationDate ? `<div><dt>Fecha de publicación</dt><dd>${escapeHtml(formatPublicDate(finding.publicationDate))}</dd></div>` : ""}
       ${date ? `<div><dt>${finding.dateSource ? "Fecha registrada del evento" : finding.noticeDoi ? "Fecha del aviso" : "Fecha del evento"}</dt><dd>${escapeHtml(date)}${finding.dateSource ? ` (${escapeHtml(finding.dateSource)})` : ""}</dd></div>` : ""}
       ${finding.crossrefDates?.length ? `<div><dt>Fecha(s) de actualización de la relación editorial (Crossref)</dt><dd>${escapeHtml(finding.crossrefDates.join(", "))}</dd></div>` : ""}
-      ${finding.dateDiscrepancy ? `<div><dt>Nota sobre fechas</dt><dd>Las fuentes registran fechas distintas; no se presume que correspondan al mismo momento editorial.</dd></div>` : ""}
+      ${finding.dateDiscrepancy ? `<div><dt>Nota sobre fechas</dt><dd>Las fuentes registran fechas distintas. La fecha del aviso requiere confirmación.</dd></div>` : ""}
       <div><dt>Fuente</dt><dd>${escapeHtml(finding.source || "Fuente no especificada")}</dd></div>
       ${finding.workDoi ? `<div><dt>DOI del artículo</dt><dd>${escapeHtml(finding.workDoi)}</dd></div>` : ""}
       ${finding.noticeDoi ? `<div><dt>DOI del aviso</dt><dd>${escapeHtml(finding.noticeDoi)}</dd></div>` : ""}
@@ -3277,6 +3874,7 @@ function formatDate(value) {
 async function copyJournalLink(journalId) {
   const url = new URL(location.href);
   url.search = "";
+  url.hash = "";
   url.searchParams.set("j", journalId);
   try {
     await navigator.clipboard.writeText(url.toString());
@@ -3313,8 +3911,8 @@ function escapeHtml(value) {
 }
 
 // Versioned API candidate; no client credential.
-const API_BASE="https://obs-integridad-2027-api-a6333c9.robertosg1-618.workers.dev";
-const EXPECTED_RELEASE="OBS-2027-20261217-a6333c9";
+const API_BASE="https://obs-integridad-2027-api-f14-209.robertosg1-618.workers.dev";
+const EXPECTED_RELEASE="OBS-2027-F14-264-CANDIDATE";
 let apiSeq=0,apiAbort=null;
 function apiStart(){apiSeq++;apiAbort?.abort();apiAbort=new AbortController();return {seq:apiSeq,signal:apiAbort.signal};}
 function apiCancel(){apiSeq++;apiAbort?.abort();clearTimeout(suggestTimer);STATE.suggestions=[];STATE.suggestionQuery=null;hideSuggestions();if(!$.journalLoading.hidden){$.journalLoading.hidden=true;$.journalView.hidden=true;$.welcome.hidden=false;}}
@@ -3327,11 +3925,67 @@ async function apiGet(path,signal){
  const p=await r.json();if(p.release!==EXPECTED_RELEASE)throw Error("Versión de datos no disponible.");return p;
  }catch(e){if(signal.aborted)throw e;if(e.name==="AbortError"||e instanceof TypeError)throw Error("No fue posible completar la consulta. Intente nuevamente.");throw e;}finally{clearTimeout(timer);signal.removeEventListener("abort",relay);}
 }
+function f204ProfileFromEnvelope(core,enriched,jid){
+  if(!core||core.integration_mode!=="F6"||core.shared_source!==false||!enriched||enriched.complete!==true)return null;
+  const e=enriched.advanced_envelope,sid=core.source?.id,updated=core.source?.updated_date;
+  if(!e||e.schema!=="oic-openalex-advanced-envelope-v1"||e.journal_id!==jid||e.scope!=="primary_location.source.id"||!/^https:\/\/openalex\.org\/S[0-9]+$/.test(sid||"")||e.source_id!==sid||enriched.source_id!==sid||typeof updated!=="string"||updated!==e.source_updated_date||updated!==enriched.source_updated_date)return null;
+  const a=e.profile,t=a?.period_total,rows=a?.years;
+  const dateOk=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+  const count=n=>Number.isSafeInteger(n)&&n>=0;
+  const ykeys=["works","oa_known","oa","cites_known","cites","uncited"];
+  if(!a||a.schema!=="oic-openalex-profile-v1"||a.source_id!==sid||a.complete!==true||!dateOk(a.as_of)||!dateOk(updated.slice(0,10))||a.as_of<updated.slice(0,10)||!Number.isInteger(a.start_year)||!Number.isInteger(a.end_year)||a.start_year<1900||a.end_year>=Number(a.as_of.slice(0,4))||a.end_year-a.start_year<0||a.end_year-a.start_year>30||!Array.isArray(rows)||rows.length!==a.end_year-a.start_year+1||!t||!ykeys.concat(["country_known","institution_known","international"]).every(k=>count(t[k]))||t.works<=0)return null;
+  const valid=r=>r.oa<=r.oa_known&&r.oa_known<=r.works&&r.uncited<=r.cites_known&&r.cites_known<=r.works&&(r.cites_known>0||r.cites===0);
+  if(!valid(t)||t.international>t.country_known||t.country_known>t.works||t.institution_known>t.works||rows.some(r=>!r||!Number.isInteger(r.year)||r.year<a.start_year||r.year>a.end_year||!ykeys.every(k=>count(r[k]))||!valid(r))||new Set(rows.map(r=>r.year)).size!==rows.length||!ykeys.every(k=>rows.reduce((s,r)=>s+r[k],0)===t[k]))return null;
+  const top=(v,n,institution)=>n===0?v===null:!!v&&typeof v.name==="string"&&v.name.length>0&&v.name.length<=300&&count(v.count)&&v.count>0&&v.count<=n&&(institution?/^https:\/\/openalex\.org\/I[0-9]+$/.test(v.id||""):/^[A-Z]{2}$/.test(v.name));
+  if(!top(t.top_country,t.country_known,false)||!top(t.top_institution,t.institution_known,true))return null;
+  // Invalid optional breakdown stays hidden; reject malformed attribution/truncation metadata.
+  if(a.breakdown){
+    const b=a.breakdown;
+    if(b.schema!=="oic-openalex-breakdown-v1"||b.source_id!==sid||b.as_of!==a.as_of||!count(b.authorships_100_or_more)||b.authorships_100_or_more>t.works)return null;
+  }
+  return a;
+}
+function f204ProfileNarrative(a){
+  const t=a.period_total,b=a.breakdown;
+  if(!t||!Number.isSafeInteger(t.works)||t.works<1)return "";
+  const parts=[];
+  // The document mix qualifies the meaning of citation/production averages, not integrity.
+  if(b&&b.source_id===a.source_id&&b.as_of===a.as_of&&b.types&&Object.values(b.types).every(n=>Number.isSafeInteger(n)&&n>=0)&&Object.values(b.types).reduce((s,n)=>s+n,0)===t.works){
+    const types=b.types, article=types.article||0;
+    const recognized=[["book-review","reseñas de libros"],["review","revisiones"],["editorial","editoriales"],["conference-paper","ponencias"],["letter","cartas"]];
+    const major=recognized.filter(([k])=>(types[k]||0)*5>=t.works).sort((x,y)=>types[y[0]]-types[x[0]])[0];
+    if(article>0&&major)parts.push("Además de artículos, una parte importante de las publicaciones corresponde a "+major[1]+". Los promedios de citación incluyen ambos tipos de documentos.");
+    else if(article===t.works)parts.push("Todas las publicaciones del periodo están clasificadas como artículos en OpenAlex. Esta categoría no distingue por sí sola la investigación original.");
+    else if(article*10>=t.works*9)parts.push("La producción registrada está compuesta principalmente por artículos. OpenAlex no distingue necesariamente cuáles presentan investigación original.");
+  }
+  // A different kind of useful interpretation, without repeating values already on the cards.
+  if(t.cites_known>0&&t.uncited>0&&t.uncited===t.cites_known)parts.push("Las publicaciones con datos de citación registran cero citas al corte consultado.");
+  else if(t.cites_known>0&&t.uncited*2>t.cites_known)parts.push("Más de la mitad de las publicaciones con datos de citación no han recibido citas al corte; la antigüedad y la disciplina influyen en este resultado.");
+  if(parts.length===0)return "";
+  return '<div class="openalex-narrative f204-reading"><strong>Cómo interpretar estos resultados</strong><p>'+escapeHtml(parts.slice(0,2).join(" "))+'</p></div>';
+}
+function f205ValidateFacts(f,j){
+ const year=y=>Number.isInteger(y)&&y>=1900&&y<=2099;
+ const years=ys=>Array.isArray(ys)&&ys.every((y,i)=>year(y)&&(i===0||y>ys[i-1]));
+ const bool=v=>typeof v==="boolean";
+ return f?.schema==="f259-public-v2"&&f.journal_id===j.journal_id&&typeof f.status==="string"&&typeof f.scope?.label==="string"&&bool(f.scope.partial)&&bool(f.availability?.scimago)&&bool(f.availability?.wos)&&years(f.wos?.observed)&&years(f.wos?.numericYears)&&(f.wos.coverageEnd===null||year(f.wos.coverageEnd))&&bool(f.oa?.incomplete)&&bool(f.oa?.historicalOnly)&&bool(f.oa?.activeElsewhere)&&typeof f.oa?.explanation==="string";
+}
 function assembleApiJournal(p){
  const d=p.records,journal=Object.fromEntries(p.fields.map((f,i)=>[f,d.catalog[i]??""]));
+ const map={wos_docs_2025:"incites_docs_2025",wos_docs_baseline_median:"incites_docs_baseline_median",wos_production_ratio:"incites_production_ratio",production_signal_wos:"production_signal_incites"};
+ if(!Array.isArray(d.details?.wos_series)||!Object.keys(map).every(k=>Object.hasOwn(journal,k)))throw Error("Indicadores bibliométricos no disponibles.");
+ for(const [pub,local] of Object.entries(map))journal[local]=journal[pub];
+ d.details.incites=d.details.wos_series;
  if(!journal.journal_id||!d.details||!d.core||!d.f8)throw Error("Ficha incompleta.");
- const output={...(d.complementary||{})};delete output.openalex;
- const active=activeOpenAlexRecord(d.core,d.enriched);if(active)output.openalex=active;
+ if(p.public_schema!=="f259-public-v2"||!f205ValidateFacts(d.details.public_facts,journal))throw Error("Ficha incompleta: datos públicos no disponibles.");
+ const output={...(d.complementary||{})};delete output.openalex;delete output.f8;
+ const active=activeOpenAlexRecord(d.core,d.enriched);
+ if(active){
+  delete active.advanced;delete active.advanced_envelope;
+  const profile=f204ProfileFromEnvelope(d.core,d.enriched,journal.journal_id);
+  if(profile)active.advanced=profile;
+  output.openalex=active;
+ }
  if(f8Compatible(d.f8,active))output.f8=d.f8;
  return {journal,detail:d.details,complementary:Object.keys(output).length?output:null,humanReview:d.human||null};
 }
@@ -3364,8 +4018,8 @@ async function apiSearch(enter){
   const r=await apiGet("/api/search?q="+encodeURIComponent(q),signal);if(seq!==apiSeq)return;
   if(enter&&(r.exact_id||r.results.length===1))return apiSelect(r.exact_id||r.results[0].journal_id);
   STATE.suggestions=r.results;STATE.activeSuggestion=-1;
-  if(!r.results.length)$.suggestions.innerHTML='<div class="suggestion-empty">'+(r.refine?"Consulta muy amplia. Añada otra palabra o utilice el ISSN.":"No se encontraron coincidencias. Revise el título o el ISSN.")+'</div>';
-  else $.suggestions.innerHTML=r.results.map((j,i)=>'<button class="suggestion" type="button" role="option" data-suggestion-index="'+i+'" aria-selected="false"><span class="suggestion-title">'+highlight(j.preferred_title,q)+'</span><span class="suggestion-issn">ISSN/eISSN: '+escapeHtml(publicIssnDisplay(j.issns))+'</span></button>').join("");
+  if(!r.results.length)$.suggestions.innerHTML='<div class="suggestion-empty" role="option" aria-disabled="true">'+(r.refine?"Consulta muy amplia. Añada otra palabra o utilice el ISSN.":"No se encontraron coincidencias. Revise el título o el ISSN.")+'</div>';
+  else $.suggestions.innerHTML=r.results.map((j,i)=>'<button class="suggestion" type="button" role="option" id="suggestion-'+i+'" data-suggestion-index="'+i+'" aria-selected="false"><span class="suggestion-title">'+highlight(j.preferred_title,q)+'</span><span class="suggestion-issn">ISSN/eISSN: '+escapeHtml(publicIssnDisplay(j.issns))+'</span></button>').join("");
   $.suggestions.querySelectorAll("[data-suggestion-index]").forEach(b=>b.addEventListener("click",()=>apiSelect(r.results[Number(b.dataset.suggestionIndex)].journal_id)));
   $.suggestions.hidden=false;$.query.setAttribute("aria-expanded","true");
  }catch(e){if(seq===apiSeq&&e.name!=="AbortError"){$.suggestions.textContent=e.message;$.suggestions.hidden=false;$.query.setAttribute("aria-expanded","true");}}

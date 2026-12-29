@@ -3,14 +3,24 @@
   "short_name": "OIC",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f5f7fa",
-  "theme_color": "#173b5d",
+  "background_color": "#f7f6f2",
+  "theme_color": "#071e33",
   "lang": "es",
   "icons": [
     {
       "src": "assets/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
+    },
+    {
+      "src": "assets/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/favicon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
     }
   ]
 }

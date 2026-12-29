@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Consulta el estado documentado de una revista en Scopus, Web of Science y DOAJ, y revisa su evaluación cuantitativa e historia disponible.">
+  <meta name="theme-color" content="#071e33">
+  <title>Verificador de revistas · Observatorio de Integridad Científica</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="apple-touch-icon" href="assets/favicon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/styles.css?v=20261217-f8">
+  <link rel="stylesheet" href="assets/identity.css?v=192">
+  <link rel="stylesheet" href="assets/ficha-199.css?v=237-f882ecd91b1b">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Observatorio de Integridad Científica – Verificador de revistas","applicationCategory":"EducationalApplication","operatingSystem":"Web","inLanguage":"es"}</script>
+</head>
+<body class="oic-verifier">
+<a class="skip-link" href="#main">Saltar al contenido</a>
+<header class="site-header oic-header"><div class="container header-inner">
+<a class="brand" href="index.html" aria-label="Observatorio de Integridad Científica, inicio"><span class="brand-mark"><img src="assets/isotipo-fondo-oscuro.svg" alt="" width="46" height="46"></span><span><strong>Observatorio de<br>Integridad Científica</strong></span></a>
+<nav aria-label="Navegación principal"><a href="index.html">Inicio</a><a href="metodologia.html">Metodología</a><a href="alcance.html">Alcance</a></nav>
+</div></header>
+
+<main id="main">
+  <section class="hero" id="searchSection">
+    <div class="container hero-inner">
+      <h1>Verificador de <span class="accent">revistas</span></h1>
+      <p class="hero-copy">Consulta su indexación, trayectoria bibliométrica y evidencia editorial.</p>
+
+      <form class="live-search" id="oicSearchForm" role="search">
+        <div class="oic-search-field">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <label class="sr-only" for="query">Título, ISSN o eISSN</label>
+        <input id="query" type="search" role="combobox" autocomplete="off" placeholder="Escriba el título, ISSN o eISSN…" aria-controls="suggestions" aria-expanded="false" aria-autocomplete="list">
+        <button id="clearQuery" class="clear-query" type="button" aria-label="Limpiar búsqueda" hidden>×</button>
+        </div>
+        <button type="submit" class="oic-search-submit">Buscar</button>
+        <div id="suggestions" class="suggestions" role="listbox" hidden></div>
+      </form>
+      <p class="hero-note">Ejemplo: Acta Cardiologica o 0001-5385</p>
+
+      <div id="catalogLoading" class="catalog-loading"><span class="spinner"></span> Preparando el catálogo…</div>
+      <div id="loadError" class="error-box hero-error" hidden></div>
+    </div>
+  </section>
+
+  <section id="welcome" class="container welcome" aria-labelledby="oicWelcomeTitle">
+    <h2 id="oicWelcomeTitle">¿Qué encontrarás en cada ficha?</h2>
+    <div class="oic-layers">
+      <article class="oic-layer"><h3>Estado oficial</h3><p>Indexación, retiros y cambios documentados.</p></article>
+      <article class="oic-layer"><h3>Evaluación cuantitativa</h3><p>Indicadores y trayectoria bibliométrica con sus limitaciones.</p></article>
+      <article class="oic-layer"><h3>Evidencia automatizada</h3><p>Eventos editoriales documentados y cobertura de las consultas.</p></article>
+      <article class="oic-layer"><h3>Revisión humana</h3><p>Valoración experta cuando esté disponible.</p></article>
+    </div>
+    <p class="oic-qualification">Información de apoyo a la decisión. No constituye una certificación de la calidad o integridad de una revista.</p>
+    <div class="oic-source-list"><span>Fuentes de indexación:</span><strong><i style="background:#ff7a00"></i>Scopus</strong><strong><i style="background:#6d28d9"></i>Web of Science</strong><strong><i style="background:#00a86b"></i>DOAJ</strong></div>
+  </section>
+
+  <section id="journalView" class="container journal-view" aria-live="polite" hidden>
+    <div id="journalLoading" class="journal-loading" hidden><span class="spinner"></span> Cargando la ficha seleccionada…</div>
+    <div id="journalContent"></div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="container footer-simple">Datos integrados a diciembre de 2026 · Metodología v0.8.</div>
+</footer>
+<script src="assets/pako_inflate.min.js?v=1.0.11" defer></script>
+<script src="assets/app.js?v=f264-c354afb991a9" defer></script>
+<script src="assets/search-submit.js?v=192" defer></script>
+</body>
+</html>
