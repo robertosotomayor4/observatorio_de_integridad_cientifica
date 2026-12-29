@@ -1,6 +1,6 @@
 {
   "name": "Observatorio de Integridad Científica",
-  "short_name": "OIC",
+  "short_name": "Observatorio de Integridad",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f7f6f2",
