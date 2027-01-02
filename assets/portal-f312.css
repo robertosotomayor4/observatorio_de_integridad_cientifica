@@ -1,0 +1,63 @@
+/* F312: scoped presentation, no journal sheet changes. */
+.oic-header nav{flex-wrap:wrap}
+.oic-header nav a{min-height:40px}
+.oic-portal .f312-section{padding:48px 0}
+.oic-portal .f312-section h2{font:700 clamp(24px,3vw,34px)/1.2 var(--oic-title);letter-spacing:-.035em;margin:0 0 14px}
+.oic-portal .f312-section h3{font:700 17px/1.4 var(--oic-title);margin:0 0 10px}
+.oic-portal .f312-section p{margin:0 0 16px;color:#526577}
+.oic-portal .f312-lead{font-size:17px;max-width:780px;line-height:1.65}
+.oic-portal .f312-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:24px 0}
+.oic-portal .f312-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.oic-portal .f312-card{background:white;border:1px solid #dae2e6;border-top:4px solid var(--f312-accent,#183b67);border-radius:9px;padding:24px;min-width:0;box-shadow:0 9px 24px #071e3308}
+.oic-portal .f312-card a{font-weight:700;color:#183b67;text-underline-offset:4px;overflow-wrap:anywhere}
+.oic-portal .f312-orange,.oic-portal .f312-scopus{--f312-accent:#ff7a00}
+.oic-portal .f312-blue{--f312-accent:#315c87}
+.oic-portal .f312-green,.oic-portal .f312-doaj{--f312-accent:#008455}
+.oic-portal .f312-wos{--f312-accent:#6d28d9}
+.oic-portal .f312-icon{display:grid;place-items:center;background:#f1f5f7;color:var(--f312-accent);font-size:28px;font-weight:700;width:48px;height:48px;border-radius:8px;margin-bottom:17px}
+.oic-portal .f312-band{display:flex;gap:20px;justify-content:space-between;align-items:center;color:white;background:#183b67;border-radius:8px;padding:23px 28px}
+.oic-portal .f312-band h3{color:white}
+.oic-portal .f312-band p{color:#e5eef5;margin:0}
+.oic-portal .f312-band a{background:#fff;color:#183b67;padding:12px 16px;text-decoration:none;font-weight:700;border-radius:5px;white-space:nowrap}
+.oic-portal .f312-zone{scroll-margin-top:85px;border-top:1px solid #d9e1e6}
+.oic-portal .f312-community{background:#e8f2ee}
+.oic-portal .f312-install{background:#e9eff6}
+.oic-portal .f312-about{background:#e9ecee}
+.oic-portal .f312-split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:30px;align-items:center}
+.oic-portal .f312-zone h2 em{font-style:normal;color:#0c7355}
+.oic-portal .f312-install h2 em{color:#315c87}
+.oic-portal .f312-community-art{display:flex;align-items:center;justify-content:center;gap:6px;min-height:165px}
+.oic-portal .f312-node{background:white;border:1px solid #c1d9ce;border-radius:8px;padding:13px 10px;font-size:13px;font-weight:700}
+.oic-portal .f312-center{background:#071e33;color:white;text-align:center;display:grid;justify-items:center}
+.oic-portal .f312-contact{background:#fff;border:1px solid #cbd8e2;border-left:4px solid #315c87;border-radius:7px;padding:21px;overflow-wrap:anywhere}
+.oic-portal .f312-process{align-items:start;margin:26px 0}
+.oic-portal .f312-section li{margin-bottom:10px}
+.oic-portal .f312-note{padding:15px 18px;background:#fff;border-left:4px solid #315c87;border-radius:5px;color:#374e60!important}
+.oic-portal .f312-device-art{position:relative;padding:14px 22px 30px;min-height:220px;display:grid;place-items:center}
+.oic-portal .f312-laptop{width:min(100%,310px);border:8px solid #183b67;border-bottom-width:14px;border-radius:12px;background:#071e33;padding:14px}
+.oic-portal .f312-screen{display:grid;gap:12px;color:#fff;text-align:center;justify-items:center;font-size:13px}
+.oic-portal .f312-mock-search{background:#fff;color:#526577;padding:7px 12px;border-radius:5px;font-size:12px}
+.oic-portal .f312-phone{position:absolute;right:0;bottom:2px;width:92px;height:140px;border:5px solid #fff;border-radius:14px;background:#071e33;color:white;display:grid;align-content:center;justify-items:center;gap:10px;text-align:center;font-size:10px;box-shadow:0 5px 15px #071e3330}
+.oic-portal .f312-platforms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}
+.oic-portal .f312-platforms details{background:white;border:1px solid #cbd8e2;border-radius:8px;padding:12px 18px}
+.oic-portal .f312-platforms summary{cursor:pointer;font-weight:700;min-height:40px;padding:9px 0;color:#183b67}
+.oic-portal .f312-platforms summary:focus-visible,.oic-portal #f312Install:focus-visible{outline:3px solid #315c87;outline-offset:3px}
+.oic-portal #f312Install{border:0;cursor:pointer}
+.oic-portal #f312InstallStatus:empty{display:none}
+.oic-portal .f312-footer-links{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px}
+.oic-verifier #welcome .f312-guide-link{color:#183b67;font-weight:700}
+@media(max-width:900px){.oic-portal .f312-four{grid-template-columns:repeat(2,minmax(0,1fr))}.oic-portal .f312-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:650px){.oic-portal .f312-section{padding:32px 0}.oic-portal .f312-grid,.oic-portal .f312-four,.oic-portal .f312-split,.oic-portal .f312-platforms{grid-template-columns:1fr}.oic-portal .f312-band{align-items:flex-start;flex-direction:column}.oic-portal .f312-card{padding:19px}.oic-portal .f312-community-art{min-height:110px}.oic-portal .f312-device-art{max-width:350px;width:100%;margin:auto}}
+
+.oic-portal .f313-total{display:flex;flex-wrap:wrap;align-items:center;gap:18px;background:#183b67;color:#fff;border-radius:10px;padding:24px;margin:24px 0}
+.oic-portal .f313-total>strong{font:700 clamp(36px,6vw,55px)/1.1 var(--oic-title);color:#fff;font-variant-numeric:tabular-nums}
+.oic-portal .f313-total h3{color:#fff;margin:0 0 4px}
+.oic-portal .f313-total p{color:#e5eef5;margin:0}
+
+/* F315 Optional privacy controls, scoped to the footer. */
+.oic-analytics-privacy[hidden],.oic-analytics-privacy button[hidden]{display:none!important}
+.oic-analytics-privacy{font-size:14px;padding:12px 0;max-width:72rem;line-height:1.6}
+.oic-analytics-privacy summary{cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.oic-analytics-privacy p{margin:8px 0}
+.oic-analytics-privacy button{font:inherit;cursor:pointer;border:1px solid currentColor;background:transparent;color:inherit;padding:8px 14px;border-radius:5px}
+.oic-analytics-privacy summary:focus-visible,.oic-analytics-privacy button:focus-visible{outline:3px solid #008eb1;outline-offset:3px}

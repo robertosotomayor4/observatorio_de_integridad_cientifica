@@ -12,22 +12,23 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="assets/styles.css?v=20261217-f8">
   <link rel="stylesheet" href="assets/identity.css?v=192">
-  <link rel="stylesheet" href="assets/ficha-199.css?v=f267-0a8e21a2f8f3">
+  <link rel="stylesheet" href="assets/ficha-199.css?v=f311-ba8507ff86f0">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Observatorio de Integridad Científica – Verificador de revistas","applicationCategory":"EducationalApplication","operatingSystem":"Web","inLanguage":"es"}</script>
 <script src="assets/pwa-register.js?v=f271" defer></script>
+<link rel="stylesheet" href="assets/portal-f312.css?v=f315-2937677bb6be">
 </head>
 <body class="oic-verifier">
 <a class="skip-link" href="#main">Saltar al contenido</a>
 <header class="site-header oic-header"><div class="container header-inner">
 <a class="brand" href="index.html" aria-label="Observatorio de Integridad Científica, inicio"><span class="brand-mark"><img src="assets/isotipo-fondo-oscuro.svg" alt="" width="46" height="46"></span><span><strong>Observatorio de<br>Integridad Científica</strong></span></a>
-<nav aria-label="Navegación principal"><a href="index.html">Inicio</a><a href="metodologia.html">Metodología</a><a href="alcance.html">Alcance</a></nav>
+<nav aria-label="Navegación principal"><a href="index.html">Inicio</a><a href="verificador.html" aria-current="page" class="active">Verificador</a><a href="alcance.html">Cómo interpretar</a><a href="index.html#estadisticas">Estadísticas</a><a href="index.html#fuentes">Fuentes</a><a href="index.html#instalar">Instalar</a></nav>
 </div></header>
 
 <main id="main">
   <section class="hero" id="searchSection">
     <div class="container hero-inner">
       <h1>Verificador de <span class="accent">revistas</span></h1>
-      <p class="hero-copy">Consulta su indexación, trayectoria bibliométrica y evidencia editorial.</p>
+      <p class="hero-copy">Comprueba dónde está indexada una revista, cómo ha evolucionado y qué evidencias editoriales se conocen.</p>
 
       <form class="live-search" id="oicSearchForm" role="search">
         <div class="oic-search-field">
@@ -49,12 +50,12 @@
   <section id="welcome" class="container welcome" aria-labelledby="oicWelcomeTitle">
     <h2 id="oicWelcomeTitle">¿Qué encontrarás en cada ficha?</h2>
     <div class="oic-layers">
-      <article class="oic-layer"><h3>Estado oficial</h3><p>Indexación, retiros y cambios documentados.</p></article>
-      <article class="oic-layer"><h3>Evaluación cuantitativa</h3><p>Indicadores y trayectoria bibliométrica con sus limitaciones.</p></article>
-      <article class="oic-layer"><h3>Evidencia automatizada</h3><p>Eventos editoriales documentados y cobertura de las consultas.</p></article>
-      <article class="oic-layer"><h3>Revisión humana</h3><p>Valoración experta cuando esté disponible.</p></article>
+      <article class="oic-layer"><h3>Indexación</h3><p>Vigencia, retiros y cambios documentados en cada fuente.</p></article>
+      <article class="oic-layer"><h3>Evaluación cuantitativa</h3><p>Cómo han evolucionado la producción, las citas y el impacto de la revista.</p></article>
+      <article class="oic-layer"><h3>Evidencia automatizada</h3><p>Avisos editoriales localizados y alcance de los datos consultados.</p></article>
+      <article class="oic-layer"><h3>Revisión humana</h3><p>Análisis documentado de casos específicos, cuando está disponible.</p></article>
     </div>
-    <p class="oic-qualification">Información de apoyo a la decisión. No constituye una certificación de la calidad o integridad de una revista.</p>
+    <p class="oic-qualification">Cada tipo de información responde a una pregunta diferente. <a class="f312-guide-link" href="alcance.html">Aprende a interpretar los resultados.</a></p>
     <div class="oic-source-list"><span>Fuentes de indexación:</span><strong><i style="background:#ff7a00"></i>Scopus</strong><strong><i style="background:#6d28d9"></i>Web of Science</strong><strong><i style="background:#00a86b"></i>DOAJ</strong></div>
   </section>
 
@@ -66,10 +67,11 @@
 </main>
 
 <footer>
-  <div class="container footer-simple">Datos integrados a diciembre de 2026 · Metodología v0.8.</div>
-</footer>
+  <div class="container footer-simple">Verificador de revistas · <a href="metodologia.html">Metodología v0.8</a> · <a href="index.html#fuentes">Fuentes y créditos</a>.</div>
+<details class="oic-analytics-privacy container" id="oic-analytics-privacy" hidden><summary>Privacidad y estadísticas de uso</summary><p>Utilizamos Cloudflare Web Analytics para conocer el uso general del sitio. No buscamos identificar a personas ni registrar términos de búsqueda o revistas consultadas. Esta medición es opcional: puedes excluir tus visitas futuras desde este navegador.</p><p id="oic-analytics-state" role="status"></p><button type="button" id="oic-analytics-toggle" hidden>Excluir mis visitas</button><p><a href="https://www.cloudflare.com/privacypolicy/">Política de privacidad de Cloudflare</a></p></details></footer>
 <script src="assets/pako_inflate.min.js?v=1.0.11" defer></script>
-<script src="assets/app.js?v=f16b1b50a197b25c" defer></script>
+<script src="assets/app.js?v=f311-0f3764073518" defer></script>
 <script src="assets/search-submit.js?v=192" defer></script>
+<script src="assets/wa-f315.js?v=f315-03631f672294" defer></script>
 </body>
 </html>
